@@ -24,12 +24,17 @@ Open **Tools** to see shortcuts for VS Code, browsers, Word, Excel, PowerPoint, 
 | quick open main.py | Opens VS Code Quick Open and types the file name |
 | go to line 42 | Opens Go to Line, enters the number and waits for approval of Enter |
 | format document | Invokes your configured VS Code formatter |
+| toggle line comment | Comments or uncomments the selected VS Code lines using the default US keyboard mapping |
+| move line up | Moves the current VS Code line or selected block after review |
 | switch to Chrome then next tab | Selects one uniquely matching open browser and requests review |
 | find on page deadline | Opens the browser's Find bar and fills the search term |
 | bold then center text | Applies Word formatting to the current selection |
 | next sheet | Changes the active worksheet in Excel |
 | /code Write a Python function to group records by date | Asks the selected AI provider for an editable draft |
 | /draft Rewrite the following paragraph in plain English | Paste the paragraph after the request and review the result |
+| /revise Add a test for an empty list | Revises the current draft after a separate confirmation |
+
+To revise existing code, choose **Tools → Open draft editor**, paste the code, choose **Revise with AI** and describe your change. Pick Gemini or NVIDIA, then press Run. Confirm only after reviewing the full draft for secrets. This sends a text-only request. **Tools → Swap with previous draft** lets you compare the last two versions. **New task** clears both. You can use the editor, copy text and save locally without connecting a model.
 
 Local commands do not need an API key. A local **switch to** must name exactly one window and turns off cloud sharing. The AI cannot switch windows on its own. Use **Draft** to review, edit or copy generated content. **Save new file** writes UTF-8 without replacing an existing file. Drafts are not executed. Never paste secrets or share private code without permission. MINNAL cannot silently inspect a repository or run a terminal session.
 
@@ -44,6 +49,8 @@ For more complex requests, turn on cloud vision and ask the assistant to locate 
 ## Providers and voice
 
 Add a key in Settings and choose Gemini or NVIDIA. Keep sharing off and ask **Reply with Ready** for a text check. Check **Share window** only after hiding sensitive data. Model IDs, request limits, instructions, opening shortcut and action speed are configurable.
+
+Choose **Settings → Action speed → Fast** for shorter animations, typing in one batch and a shorter settling delay between actions. With the default NVIDIA model this also requests a direct answer without extra reasoning. Select Balanced or Deliberate if the target app takes longer to redraw.
  
 - [Google AI Studio](https://aistudio.google.com/apikey) · gemini-3.5-flash-lite. [Pricing and free-tier data use](https://ai.google.dev/gemini-api/docs/pricing).
 - [NVIDIA](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b) · nvidia/nemotron-3.5-super-vl-120b-a12b. [Development and testing terms](https://docs.api.nvidia.com/nim/docs/product).

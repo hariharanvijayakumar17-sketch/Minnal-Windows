@@ -17,8 +17,9 @@ namespace Minnal {
         using(var writer=new StreamWriter(stream,new UTF8Encoding(false)))writer.Write(text);
     }
     public string Edited;
+    public bool Revise;
     public Draft(string text){
-        Text="Minnal   /   Draft editor";ClientSize=new Size(804,549);MinimumSize=new Size(550,370);StartPosition=FormStartPosition.CenterParent;
+        Text="Minnal   /   Draft editor";ClientSize=new Size(804,549);MinimumSize=new Size(700,370);StartPosition=FormStartPosition.CenterParent;
         FormBorderStyle=FormBorderStyle.Sizable;MaximizeBox=true;BackColor=PaintKit.Night;ForeColor=Color.White;
         var title=Caption("Review the draft before using it. Saving creates a new file.",20,8,771,34,true);
         title.ForeColor=PaintKit.Mint;
@@ -35,6 +36,8 @@ namespace Minnal {
         },true);
         var copy=Btn("Copy draft",197,488,139,delegate{try{Clipboard.SetText(editor.Text);title.Text="Copied the current draft to the clipboard.";}catch{title.Text="Clipboard unavailable. Try again.";}});copy.ForeColor=PaintKit.Night;
         var close=Btn("Keep draft",643,488,141,delegate{Close();});close.ForeColor=PaintKit.Night;
+        var revise=Btn("Revise with AI",347,488,148,delegate{Revise=true;Close();});
+        revise.ForeColor=PaintKit.Night;revise.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
         copy.Anchor=save.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;close.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;
         FormClosing+=delegate{Edited=editor.Text;};
     }

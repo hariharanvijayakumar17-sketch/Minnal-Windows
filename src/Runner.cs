@@ -11,13 +11,26 @@ namespace Minnal {
  internal partial class MainPanel {
     const int MaxTurns=16;
     bool annotating,autoStarted;
-    string latestDraft="";
+    string latestDraft="",priorDraft="";
+    void BeginRevision(){
+        if(Busy)return;
+        if(!Draft.Valid(latestDraft)){Status("Open the draft editor, paste code or text and select Keep draft first.");return;}
+        share.Checked=false;prompt.Text="/revise ";prompt.Focus();prompt.SelectionStart=prompt.Text.Length;
+        Status("Describe the changes. You will review sharing the current draft before sending it. No window image is sent.");
+    }
+    void SwapDraft(){
+        if(Busy||priorDraft=="")return;
+        string old=latestDraft;latestDraft=priorDraft;priorDraft=old;
+        ClearPlan();Status("Draft switched. Select Draft to review it.");EditDraft();
+    }
     void EditDraft(){
         if(Busy)return;
         StopVoice();
         using(var dialog=new Draft(latestDraft)){
             dialog.ShowDialog(this);
             latestDraft=dialog.Edited??latestDraft;
+            Sync();
+            if(dialog.Revise)BeginRevision();
         }
     }
     uint stamp;
@@ -55,7 +68,7 @@ namespace Minnal {
     }
     void NewTask(){
         if(Busy)return;
-        memory="";latestDraft="";prompt.Clear();pins.Reset();share.Checked=false;ClearPlan();ResizePanel(false);prompt.Focus();
+        memory="";latestDraft="";priorDraft="";prompt.Clear();pins.Reset();share.Checked=false;ClearPlan();ResizePanel(false);prompt.Focus();
     }
     void BackFromBar(){
         if(Busy){Steer();return;}
@@ -123,6 +136,7 @@ namespace Minnal {
     }
     async void Start(){
         if(Busy||closing)return;
+        if(Provider.Revising(prompt.Text.Trim()))share.Checked=false;
         ribbon.Hide();ClearPlan();steer=false;goal=prompt.Text.Trim();target=windows.SelectedItem as Target;
         if(goal==""){Status("Type a task or use the microphone.");return;}
         try{
@@ -132,13 +146,18 @@ namespace Minnal {
                 else{Desktop.Launch(localSteps[0].text);Shrink();}return;
             }
             if(localSteps==null&&!Cloud){Status("For free-form tasks choose a provider and enter its key. Local examples include click File, scroll down, type Hello and press tab.");return;}
+            if(Provider.Revising(goal)){
+                if(!Draft.Valid(latestDraft)||goal.Length<=8){Status("Keep a draft first, then enter /revise followed by the changes.");return;}
+                StopVoice();
+                if(MessageBox.Show(this,"Send the entire current draft ("+latestDraft.Length+" characters) and your revision instructions to "+provider.Text+"? Review the draft for secrets first. No screenshot is sent.","Share draft once",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Status("Draft kept locally.");return;}
+            }
             if(target==null&&((localSteps!=null&&localSteps[0].action!="switch")||(localSteps==null&&ImageOn))){Status("Select a window first. Use the shortcut while the app is active.");return;}
             if(Automatic&&!stopHot){Status("Auto needs the F8 stop key. Close other tools using F8 or choose Review.");return;}
             if(localSteps!=null){
                 if(!localSteps.Any(s=>s.action=="switch")&&localSteps.Any(s=>s.action=="edit")&&!target.Editor){Status("CapCut commands require a CapCut Desktop window. Select a timeline clip first.");return;}
                 milestones=localSteps.Select(Recipe.Title).ToArray();UpdatePlan();
             }
-            requestContext=Recipe.Context(target!=null&&target.Editor,Guide,options.Instructions,memory)+Apps.Context(target);
+            requestContext=Provider.Revising(goal)?"":Recipe.Context(target!=null&&target.Editor,Guide,options.Instructions,memory)+Apps.Context(target);
             await Work(token=>Loop(token));
         }catch(Exception ex){Expand();Status(ex.Message);}
     }
@@ -184,11 +203,13 @@ namespace Minnal {
         if(String.IsNullOrWhiteSpace(key))throw new InvalidOperationException("Add a key in Settings first.");
         string image=null;
         if(frame!=null){if(!ImageOn)throw new InvalidOperationException("Window sharing is off.");image=frame.Encode();}
-        using(var request=Provider.Request(gem,key,gem?options.GoogleModel:options.NvidiaModel,goal,history,image,requestContext)){
+        using(var request=Provider.Request(gem,key,gem?options.GoogleModel:options.NvidiaModel,goal,history,image,requestContext,options.Pace==0,Provider.Revising(goal)?latestDraft:null)){
             token.ThrowIfCancellationRequested();if(frame!=null)Desktop.Still(target,stamp);
             count++;round++;
             Progress(provider.Text+"   ·   planning "+round);
-            return await Provider.Ask(request,gem,token);
+            var response=await Provider.Ask(request,gem,token);
+            if(Provider.Writing(goal)&&!response.Finished)throw new InvalidOperationException("Draft requests cannot send desktop input.");
+            return response;
         }
     }
     async Task Loop(CancellationToken token){
@@ -239,7 +260,7 @@ namespace Minnal {
             if(frame!=null){Desktop.Still(target,stamp);preview.UpdateFrame(frame.Image,null);}
             if(s.Finished){
                 if(s.action=="draft"){
-                    latestDraft=s.text;Remember(s.reason??"Draft ready");
+                    priorDraft=latestDraft;latestDraft=s.text;Remember(s.reason??"Draft ready");
                     Status("Draft ready. Select Draft to review, edit, copy or save as a new file.\r\n"+s.text);
                 }else{Remember(s.text);Status("Model response   /   "+s.text);if(options.Speak)voice.Say(s.text);}
                 return;

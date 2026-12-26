@@ -71,6 +71,14 @@ jobs:
           }
           .\AppChecks.exe --isolated-apps "$chrome" "$code"
           if ($LASTEXITCODE) { throw 'App tab checks failed' }
+      - name: Inspect the isolated editor if tab navigation failed
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Editor
+          path: isolated-editor.png
+          if-no-files-found: ignore
+          retention-days: 1
       - name: Upload verified installer
         uses: actions/upload-artifact@v6
         with:

@@ -56,7 +56,7 @@ class AppChecks {
             Directory.CreateDirectory(Path.Combine(profile,"User"));
             File.WriteAllText(Path.Combine(profile,"User","settings.json"),"{\"workbench.startupEditor\":\"none\",\"telemetry.telemetryLevel\":\"off\",\"update.mode\":\"none\",\"window.restoreWindows\":\"none\",\"window.newWindowDimensions\":\"maximized\",\"workbench.editor.enablePreview\":false}");
         }
-        string args=(editor?"--new-window --disable-extensions --user-data-dir ":"--no-first-run --no-default-browser-check --new-window --user-data-dir=")+Q(profile)+" "+String.Join(" ",files.Select(file=>Q(editor?file:new Uri(file).AbsoluteUri)));
+        string args=(editor?"--new-window --disable-extensions --skip-welcome --skip-release-notes --disable-experiments --disable-telemetry --user-data-dir ":"--no-first-run --no-default-browser-check --new-window --user-data-dir=")+Q(profile)+" "+String.Join(" ",files.Select(file=>Q(editor?file:new Uri(file).AbsoluteUri)));
         var expected=editor?"VS Code":"Browser";
         using(var process=Process.Start(exe,args)){
             Target t=null;
@@ -74,6 +74,8 @@ class AppChecks {
                 if(t==null||!t.Name.Contains(id)||Apps.Profile(t)!=expected)throw new Exception("Test window lost focus.");
                 string destination=t.Name.Contains(a)?b:a;
                 using(var frame=await Ready(t,token)){
+                    if(editor && Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && frame.Title.Contains(id))
+                        frame.Image.Save("isolated-editor.png",System.Drawing.Imaging.ImageFormat.Png);
                     await Desktop.Execute(t,frame,Step.Local(editor?"next editor":"next tab"),0,token);
                 }
                 for(int i=0;i<20;i++){
@@ -83,7 +85,8 @@ class AppChecks {
                         Console.WriteLine("PASS "+expected+" tab navigation in an isolated profile");return;
                     }
                 }
-                throw new Exception("No visible tab change in "+expected+".");
+                var last=Desktop.Current();
+                throw new Exception("No visible tab change in "+expected+". Same window "+t.Same(last)+", title unchanged "+(last!=null&&t.Name==last.Name)+".");
             }finally{
                 if(t!=null&&t.Name.Contains(id)){
                     using(var isolated=Process.GetProcessById((int)t.Pid))

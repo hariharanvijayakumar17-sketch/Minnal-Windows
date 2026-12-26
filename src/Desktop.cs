@@ -55,6 +55,7 @@ namespace Minnal {
     [DllImport(U)]static extern IntPtr GetForegroundWindow();
     [DllImport(U)]static extern short GetAsyncKeyState(int vk);
     [DllImport(U)]static extern uint SendInput(uint count,Input[] values,int size);
+    [DllImport(U,EntryPoint="MapVirtualKeyW")]static extern uint MapVirtualKey(uint code,uint mapType);
     [DllImport(U)]static extern bool SetCursorPos(int x,int y);
     [DllImport(U)]public static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
     [DllImport(U)]public static extern bool UnregisterHotKey(IntPtr h,int id);
@@ -152,6 +153,8 @@ namespace Minnal {
         return cls.Contains("xterm")||cls.Contains("consolewindow")||name=="terminal"||name.StartsWith("terminal ")||name.StartsWith("terminal,");
     }
     static Input KeyEvent(ushort vk,ushort scan,uint flags){
+        // Some editors dispatch shortcuts by their physical key. Leave Unicode packets unchanged.
+        if(vk!=0 && scan==0 && (flags&4)==0)scan=(ushort)(MapVirtualKey(vk,0)&255);
         return new Input{type=1,data=new Payload{key=new Key{vk=vk,scan=scan,flags=flags}}};
     }
     static Input MouseEvent(uint flags,int delta){return new Input{type=0,data=new Payload{mouse=new Mouse{flags=flags,delta=delta}}};}
@@ -161,7 +164,7 @@ namespace Minnal {
             case "escape":return 27;case "pageup":return 33;case "pagedown":return 34;case "end":return 35;case "home":return 36;
             case "left":return 37;case "up":return 38;case "right":return 39;case "down":return 40;
             case "0":return 48;case "1":return 49;case "2":return 50;
-            case "f3":return 114;case "f5":return 116;case "backslash":return 220;case "bracketleft":return 219;case "bracketright":return 221;
+            case "f3":return 114;case "f5":return 116;case "slash":return 191;case "backslash":return 220;case "bracketleft":return 219;case "bracketright":return 221;
             case "space":return 32;case "c":case "d":case "r":case "m":case "j":case "k":case "b":case "z":case "i":case "o":case "x":case "a":case "f":case "l":case "t":return (ushort)Char.ToUpperInvariant(s[0]);
             default:if(s.Length==1&&s[0]>='a'&&s[0]<='z')return (ushort)Char.ToUpperInvariant(s[0]);throw new InvalidOperationException("Unsupported key.");
         }

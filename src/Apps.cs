@@ -24,7 +24,10 @@ namespace Minnal {
             {"show explorer","ctrl+shift+e"},{"show problems","ctrl+shift+m"},{"go to symbol","ctrl+shift+o"},
             {"format document","shift+alt+f"},{"new file","ctrl+n"},{"next editor","ctrl+pagedown"},
             {"previous editor","ctrl+pageup"},{"find text","ctrl+f"},{"toggle sidebar","ctrl+b"},
-            {"split editor","ctrl+backslash"},{"indent line","ctrl+bracketright"},{"outdent line","ctrl+bracketleft"}}},
+            {"split editor","ctrl+backslash"},{"indent line","ctrl+bracketright"},{"outdent line","ctrl+bracketleft"},
+            {"toggle line comment","ctrl+slash"},{"move line up","alt+up"},{"move line down","alt+down"},
+            {"copy line down","shift+alt+down"},{"insert line above","ctrl+shift+enter"},
+            {"insert line below","ctrl+enter"},{"select current line","ctrl+l"},{"select next match","ctrl+d"}}},
         {"Browser",new Dictionary<string,string>{
             {"new tab","ctrl+t"},{"next tab","ctrl+tab"},{"previous tab","ctrl+shift+tab"},
             {"address bar","ctrl+l"},{"find on page","ctrl+f"},{"next match","f3"},

@@ -62,6 +62,8 @@ class Checks {
     var browser=new Target{Name="Window - Chrome",ProcessName="chrome"};
     var word=new Target{Name="Doc - Word",ProcessName="WINWORD"};
     Assert(Apps.Chord(editor,"format document")=="shift+alt+f","VS Code format mapping");
+    Assert(Apps.Chord(editor,"toggle line comment")=="ctrl+slash","VS Code line editing");
+    Assert(!Recipe.Auto(Step.Local("move line up"),true,true,false,"move line up"),"code edits require review");
     Assert(Apps.Chord(browser,"previous tab")=="ctrl+shift+tab","browser navigation mapping");
     Assert(Apps.Chord(word,"bold")=="ctrl+b","Word format mapping");
     Assert(Apps.Profile(new Target{ProcessName="Excel"})=="Excel","spreadsheet detection");
@@ -112,6 +114,20 @@ class Checks {
     foreach(bool gem in new[]{true,false}){
         string name=gem?"Gemini":"NVIDIA";
         var model=gem?Provider.Gemini:Provider.Nvidia;
+        using(var r=Provider.Request(gem,"example123",model,"/revise fix the loop","",null,"",true,"for item in data: pass")){
+            var payload=r.Content.ReadAsStringAsync().Result;
+            Json.Read<object>(payload);
+            Assert(payload.Contains("for item in data")&&!payload.Contains("image_url")&&!payload.Contains("inlineData"),name+" text-only revision");
+            Assert(gem!=payload.Contains("enable_thinking"),name+" fast request settings");
+        }
+        using(var r=Provider.Request(gem,"example123",model,"what is 2+2","","","",false,"privateDraft")){
+            var payload=r.Content.ReadAsStringAsync().Result;
+            Assert(!payload.Contains("privateDraft")&&!payload.Contains("enable_thinking"),name+" no automatic draft sharing");
+        }
+        bool deniedImage=false;
+        try{using(Provider.Request(gem,"example123",model,"/revise explain","", "YmFy","",true,"valid text")){}}
+        catch(InvalidOperationException){deniedImage=true;}
+        Assert(deniedImage,name+" no screenshot with draft revision");
         using(var r=Provider.Request(gem,"example123",model,"what \"about\" \n வணக்கம்","","YmFy")){
             var body=r.Content.ReadAsStringAsync().Result;
             Json.Read<object>(body);

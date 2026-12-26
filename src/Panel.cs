@@ -12,6 +12,7 @@ using System.Reflection;
 [assembly:AssemblyProduct("Minnal for Windows")]
 [assembly:AssemblyVersion("0.2.0.0")]
 [assembly:AssemblyFileVersion("0.2.0.0")]
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace Minnal {
  internal partial class MainPanel:Surface {
     Options options;
@@ -221,6 +222,8 @@ namespace Minnal {
         menu.Items.Add("Code draft with AI",null,delegate{prompt.Text="/code ";prompt.Focus();prompt.SelectionStart=prompt.Text.Length;});
         menu.Items.Add("Write or revise with AI",null,delegate{prompt.Text="/draft ";prompt.Focus();prompt.SelectionStart=prompt.Text.Length;});
         menu.Items.Add("Open draft editor",null,delegate{EditDraft();});
+        menu.Items.Add("Revise current draft with AI",null,delegate{BeginRevision();});
+        menu.Items.Add("Swap with previous draft",null,delegate{SwapDraft();}).Enabled=priorDraft!="";
         menu.Items.Add(new ToolStripSeparator());
         string selected=Apps.Profile(windows.SelectedItem as Target);
         foreach(var app in Apps.Maps.OrderByDescending(t=>t.Key==selected)){
