@@ -84,7 +84,7 @@ namespace Minnal {
         bool drag=s.text=="drag";
         Point? start=s.text=="b"?b:a;
         if(window==null||!window.Same(t)||area!=bounds||start==null||(drag&&(b==null||b==a)))
-            throw new InvalidOperationException("Pin positions in this window with Ctrl+Alt+1 and Ctrl+Alt+2 first.");
+            throw new InvalidOperationException("Pin positions in this window with Ctrl+Shift+Alt+1 and Ctrl+Shift+Alt+2 first.");
         var step=new Step{action=drag?"drag":s.label=="point"?"point":"click",x=start.Value.X,y=start.Value.Y,label=drag?"A to B":"Pin "+s.text.ToUpperInvariant()};
         if(drag){step.x2=b.Value.X;step.y2=b.Value.Y;}
         return step;

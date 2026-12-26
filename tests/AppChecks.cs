@@ -11,6 +11,7 @@ using Minnal;
 
 // Disposable Windows runner only. All editor input is scoped to freshly created documents.
 class AppChecks {
+    [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
     [DllImport("user32.dll")]static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll")]static extern IntPtr GetAncestor(IntPtr h,int type);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,System.Text.StringBuilder name,int size);
@@ -21,7 +22,9 @@ class AppChecks {
             if(cover==t.Handle)continue;
             var cls=new System.Text.StringBuilder(160);
             GetClassName(cover,cls,cls.Capacity);
-            Console.WriteLine("Test surface {0} blocked at {1},{2} by window class {3}",b,x,y,cls);
+            uint pid;GetWindowThreadProcessId(cover,out pid);
+            using(var proc=Process.GetProcessById((int)pid))
+                Console.WriteLine("Test surface {0} blocked at {1},{2} by class {3} in {4}. Same process {5}",b,x,y,cls,proc.ProcessName,pid==t.Pid);
             return;
         }
     }
@@ -96,7 +99,11 @@ class AppChecks {
         int code=1;
         using(var f=new Form()){
             f.Shown+=async delegate{
-                try{f.Hide();await Verify(args[1],false);await Verify(args[2],true);code=0;}
+                try{f.Hide();
+                    Cursor.Position=new Point(6,Screen.PrimaryScreen.WorkingArea.Bottom-6);
+                    await Verify(args[2],true);
+                    await Verify(args[1],false);
+                    code=0;}
                 catch(Exception ex){Console.Error.WriteLine(ex.ToString());}
                 finally{f.Close();}
             };

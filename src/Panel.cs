@@ -159,7 +159,7 @@ namespace Minnal {
         showHot=Desktop.RegisterHotKey(Handle,1,0x4003,new uint[]{32,77,83}[options.Hotkey]);
         stopHot=Desktop.RegisterHotKey(Handle,2,0x4000,119);
         bool steerKey=Desktop.RegisterHotKey(Handle,3,0x4000,120);
-        bool pinsOK=Desktop.RegisterHotKey(Handle,4,0x4003,49)&Desktop.RegisterHotKey(Handle,5,0x4003,50);
+        bool pinsOK=Desktop.RegisterHotKey(Handle,4,0x4007,49)&Desktop.RegisterHotKey(Handle,5,0x4007,50);
         help.SetToolTip(state,(showHot?keys[options.Hotkey]:"Open shortcut unavailable")+(stopHot?"  ·  F8 stops":"  ·  Stop shortcut unavailable")+(steerKey?"  ·  F9 steers":"  ·  F9 unavailable")+(pinsOK?"":"  ·  Pin keys unavailable"));
     }
     protected override void WndProc(ref Message m){
@@ -179,7 +179,7 @@ namespace Minnal {
                 try{
                     Desktop.Pin(pins,t,k==4);
                     if(!t.Same(windows.SelectedItem as Target))RefreshWindows(t);
-                    ClearPlan();ribbon.Hide();Hide();island.Display(k==4?"A pinned   ·   Ctrl+Alt+2 for B":"B pinned   ·   drag A to B",work,dock,false,voice.On);
+                    ClearPlan();ribbon.Hide();Hide();island.Display(k==4?"A pinned   ·   Ctrl+Shift+Alt+2 for B":"B pinned   ·   drag A to B",work,dock,false,voice.On);
                 }catch(Exception err){Expand();Status(err.Message);}
                 return;
             }
@@ -247,7 +247,7 @@ namespace Minnal {
             group.Add(name+"    ·    "+entry.Value.ToUpperInvariant(),null,delegate{prompt.Text="CapCut "+name;prompt.Focus();});
         }
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Drag A to B",null,delegate{prompt.Text="drag A to B";Status("Pin the source and destination in the selected window with Ctrl+Alt+1 and Ctrl+Alt+2. Review before applying.");});
+        menu.Items.Add("Drag A to B",null,delegate{prompt.Text="drag A to B";Status("Pin the source and destination in the selected window with Ctrl+Shift+Alt+1 and Ctrl+Shift+Alt+2. Review before applying.");});
         menu.Items.Add("Mark range between A and B",null,delegate{prompt.Text="CapCut mark range A to B";prompt.Focus();});
         menu.Items.Add("Split at A and B",null,delegate{prompt.Text="CapCut isolate A to B";prompt.Focus();});
         menu.Items.Add("Split, advance a frame",null,delegate{prompt.Text="split clip then next frame";prompt.Focus();});

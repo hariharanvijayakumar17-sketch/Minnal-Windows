@@ -11,7 +11,7 @@
 Download the installer from Releases, review the publisher information and run it as your regular Windows user. This preview is unsigned. Use the included source to inspect or build it yourself. There is no Windows service or startup task.
 
 1. Click **Practice**. A local sample window opens. Run the suggested command. Click **Apply + continue** to send the first click, then check and apply the proposed text. You can try this without an API key.
-2. Point at the mint square in Practice and press **Ctrl + Alt + 1**. Move your mouse to the destination inside the same window and press **Ctrl + Alt + 2**. Open the bar and run **drag A to B**. Review both ends. A left click corrects the start, a right click adjusts the destination.
+2. Point at the mint square in Practice and press **Ctrl + Shift + Alt + 1**. Move your mouse to the destination inside the same window and press **Ctrl + Shift + Alt + 2**. Open the bar and run **drag A to B**. Review both ends. A left click corrects the start, a right click adjusts the destination.
 3. Select **—** to fold the panel into the short glass command bar. Select **•••** or the Minnal icon for details. Press **Ctrl + Alt + Space** over another application to select it. Use the window list if another tool reserves that shortcut. Drag the Minnal name to dock at the left, middle or right of a display.
 4. Use **Guide** to see the target without sending input. **Review** pauses before each step. In **Auto**, review the initial action and plan, then choose **Start auto** to allow limited navigation. Use **F8** to stop and **F9** to revise. Movement, typing, a changed view or a focus change can interrupt work. Use the Stop button if shortcuts are unavailable.
 

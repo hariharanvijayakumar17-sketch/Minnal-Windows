@@ -12,7 +12,7 @@ namespace Minnal {
         var status=Caption("Ready",26,165,571,31,true);
         var button=Btn("Start",471,118,127,delegate{edit.Focus();status.Text="Ready to type";},true);
         button.AccessibleName="Start";edit.TextChanged+=delegate{status.Text="Typed "+edit.Text.Length+" characters";};
-        Caption("Pin the mint square with Ctrl + Alt + 1, the other end with Ctrl + Alt + 2, then run “drag A to B”.",26,199,569,44);
+        Caption("Pin the mint square with Ctrl + Shift + Alt + 1, the other end with Ctrl + Shift + Alt + 2, then run “drag A to B”.",26,199,569,44);
         var lane=Put(new Panel{BackColor=Soft},26,255,570,64);
         var block=new Panel{AccessibleName="Mint square",AccessibleRole=AccessibleRole.PushButton,BackColor=Accent,Cursor=Cursors.Hand,Bounds=new Rectangle(8,8,48,48)};lane.Controls.Add(block);
         int dx=0;bool moving=false;
