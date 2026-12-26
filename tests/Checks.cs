@@ -53,6 +53,29 @@ class Checks {
     nearby.x=230;nearby.label="B";
     Assert(Step.Ground(proposal,nearby)==proposal,"conflicting label rejected");
     var fake=new Fake();
+    Assert(Step.Parse("{\"action\":\"drag\",\"x\":5,\"y\":9,\"x2\":600,\"y2\":890}").HasEnd,"drag endpoint");
+    Invalid("{\"action\":\"drag\",\"x\":5,\"y\":9}","missing endpoint");
+    Invalid("{\"action\":\"drag\",\"x\":5,\"y\":9,\"x2\":1001,\"y2\":600}","invalid endpoint");
+    Invalid("{\"action\":\"edit\",\"text\":\"export\"}","no export shortcut from cloud");
+    Assert(Step.Local("capcut split clip").text=="split","CapCut local split");
+    Assert(Recipe.Read("split clip then next frame").Length==2,"two-step editing plan");
+    Assert(Recipe.Read("type click then go")[0].text=="click then go","literal typing");
+    Assert(!Recipe.Auto(Step.Local("split clip"),true,false,false,"split clip"),"CapCut process restriction");
+    Assert(!Recipe.Auto(Step.Local("split clip"),false,true,true,"split clip"),"cloud edit review");
+    Assert(!Recipe.Auto(new Step{action="click",label="Delete"},true,true,true,""),"no auto delete");
+    Assert(!Recipe.Auto(new Step{action="click",label="File"},true,false,true,""),"unmatched label review");
+    Assert(!Recipe.Auto(new Step{action="type",text="insert"},false,false,true,"insert"),"cloud typing review");
+    Assert(!Recipe.Auto(new Step{action="key",text="enter"},true,true,false,""),"enter review");
+    Assert(Recipe.Auto(new Step{action="click",label="File"},true,true,true,""),"matched navigation");
+    Assert(Recipe.Repeated(new System.Collections.Generic.List<string>{Recipe.Signature(proposal)},proposal),"loop detection");
+    var pins=new Pins();var w=new Target{Handle=new IntPtr(300),Pid=333};
+    var area=new Rectangle(-1024,50,1024,501);
+    pins.Set(w,area,new Point(-1024,50),true);pins.Set(w,area,new Point(-1,550),false);
+    var drag=pins.Get(Step.Local("drag A to B"),w,area);
+    Assert(drag.x==0 && drag.y==0 && drag.x2==1000 && drag.y2==1000,"pin mapping on negative desktop coordinates");
+    bool denied=false;try{pins.Get(Step.Local("click A"),new Target{Handle=w.Handle,Pid=444},area);}catch(InvalidOperationException){denied=true;}
+    Assert(denied,"pin rejected after process change");
+    Assert(Json.Read<Options>(Json.Write(new Options{Pace=2,Hotkey=1})).Pace==2,"preferences serialization");
     using(var http=new HttpClient(fake))
     foreach(bool gem in new[]{true,false}){
         string name=gem?"Gemini":"NVIDIA";

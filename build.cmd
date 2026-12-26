@@ -15,6 +15,7 @@ set FLAGS=%FLAGS% /lib:"%REF%" /lib:"%FX%\WPF" /r:WindowsBase.dll /r:UIAutomatio
 "%FX%\csc.exe" %FLAGS% /main:Checks /target:exe /out:Checks.exe src\*.cs tests\Checks.cs || exit /b 1
 Checks.exe || exit /b 1
 if /i "%1"=="verify" (
+  "%FX%\csc.exe" %FLAGS% /resource:assets\mark.png,mark.png /main:PanelChecks /target:exe /out:PanelChecks.exe src\*.cs tests\PanelChecks.cs || exit /b 1
   "%FX%\csc.exe" %FLAGS% /main:NativeChecks /target:exe /out:NativeChecks.exe src\*.cs tests\NativeChecks.cs || exit /b 1
 )
 if /i "%1"=="bench" (

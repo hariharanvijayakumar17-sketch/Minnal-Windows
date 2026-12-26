@@ -43,6 +43,19 @@ jobs:
       - name: Verify Windows UI Automation and real input in the private practice window
         shell: cmd
         run: NativeChecks.exe --isolated-practice
+      - name: Verify UI, end-to-end Auto, Guide, interruption and settings
+        shell: cmd
+        run: PanelChecks.exe --isolated-practice
+      - name: Store practice-only UI previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Screens
+          path: |
+            bar.png
+            command.png
+            review.png
+          if-no-files-found: warn
       - name: Upload verified installer
         uses: actions/upload-artifact@v4
         with:

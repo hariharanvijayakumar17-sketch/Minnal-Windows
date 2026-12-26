@@ -22,6 +22,7 @@ namespace Minnal {
     Preview preview;
     Label stats,state,hint,heading;
     Island island;
+    Ribbon ribbon;
     GuideLayer layer;
     Voice voice=new Voice();
     Pins pins=new Pins();
@@ -77,7 +78,7 @@ namespace Minnal {
         state=TextLabel("Ready",171,10,204,34);state.ForeColor=PaintKit.Mint;
         settings=ActionButton("Settings",390,9,94,delegate{Configure();});
         lab=ActionButton("Practice",492,9,92,delegate{Practice();});
-        var mini=ActionButton("—",592,9,50,delegate{Shrink();});
+        var mini=ActionButton("—",592,9,50,delegate{Fold();});
         var quit=ActionButton("×",650,9,50,delegate{Close();});quit.Font=new Font("Segoe UI",15);
         mini.AccessibleName="Minimize to top bar";quit.AccessibleName="Exit";
         prompt=Put(new TextBox{Multiline=true,MaxLength=2000,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,Font=new Font("Segoe UI",12),BackColor=PaintKit.Card,ForeColor=Color.White,AccessibleName="What should Minnal do?"},32,68,456,48);
@@ -87,7 +88,7 @@ namespace Minnal {
         refresh=ActionButton("↻",315,135,44,delegate{RefreshWindows(null);});refresh.AccessibleName="Refresh targets";
         provider=SelectBox("Provider",368,140,164,"Local only","Gemini","NVIDIA");
         mode=SelectBox("Action mode",542,140,158,"Guide","Review","Auto");mode.SelectedIndex=1;
-        share=Put(new CheckBox{Text="Share window",ForeColor=Color.White},20,177,157,30);
+        share=Put(new CheckBox{Text="Share window",BackColor=Color.Transparent,ForeColor=Color.White},20,177,157,30);
         clips=ActionButton("CapCut",178,174,97,delegate{ClipMenu();});
         clear=ActionButton("New task",283,174,105,delegate{NewTask();});
         expand=ActionButton("Details",396,174,107,delegate{ResizePanel(!detail);});
@@ -109,7 +110,14 @@ namespace Minnal {
         help.SetToolTip(lab,"Open the offline training window for clicking, typing and dragging.");
         help.SetToolTip(clips,"Shortcuts for a selected CapCut timeline. Check the key map in CapCut.");
         preview.Corrected=Describe;
-        island=new Island(Steer,Cancel);layer=new GuideLayer();
+        island=new Island(BackFromBar,Cancel);layer=new GuideLayer();
+        ribbon=new Ribbon(delegate(string line,bool submit){
+            Expand();prompt.Text=line;prompt.Focus();
+            if(submit)Start();
+        }, delegate(string line){Expand();prompt.Text=line;ToggleVoice();},Cancel);
+        var cue=Put(new Label{BackColor=PaintKit.Card,ForeColor=muted,Text="What would you like to do?",TextAlign=ContentAlignment.MiddleLeft,Font=new Font("Segoe UI",11)},34,70,419,40);
+        cue.BringToFront();cue.Click+=delegate{prompt.Focus();};
+        prompt.TextChanged+=delegate{cue.Visible=prompt.Text.Length==0;};
         foreach(Control surface in new Control[]{this,heading,state}){
             surface.MouseDown+=delegate(object o,MouseEventArgs e){if(e.Button==MouseButtons.Left){dragging=true;dragFrom=PointToClient(Cursor.Position);}};
             surface.MouseMove+=delegate{if(dragging)Location=new Point(Cursor.Position.X-dragFrom.X,Cursor.Position.Y-dragFrom.Y);};
@@ -127,7 +135,7 @@ namespace Minnal {
         };
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
             if(Busy){closing=true;Cancel();e.Cancel=true;return;}
-            closing=true;ready=false;voice.Dispose();Drop();layer.Dispose();island.Dispose();help.Dispose();
+            closing=true;ready=false;voice.Dispose();Drop();layer.Dispose();island.Dispose();ribbon.Dispose();help.Dispose();
             for(int i=1;i<=5;i++)Desktop.UnregisterHotKey(Handle,i);
         };
         using(var g=CreateGraphics())scale=Math.Max(0.8f,Math.Min(g.DpiX/96f,Math.Min((work.Height-22)/574f,(work.Width-12)/720f)));
@@ -158,20 +166,20 @@ namespace Minnal {
         if(m.Msg==0x312&&ready){
             int k=m.WParam.ToInt32();
             if(k==2){if(!Enabled&&ActiveForm!=null&&ActiveForm!=this)ActiveForm.Close();Cancel();return;}
-            if(!Enabled)return;
+            if(!Enabled||!island.Enabled)return;
             if(k==3||(k==1&&Busy)){Steer();return;}
             if(k==1){
                 var w=Desktop.Current();
-                if(w==null&&Visible){Shrink();return;}
+                if(w==null&&Visible){Fold();return;}
                 work=Screen.FromPoint(Desktop.Pointer()).WorkingArea;Snap();Expand();
-                if(w!=null)RefreshWindows(w);prompt.SelectAll();prompt.Focus();return;
+                if(w!=null&&!w.Same(windows.SelectedItem as Target))RefreshWindows(w);prompt.SelectAll();prompt.Focus();return;
             }
             if(k>=4&&k<=5&&!Busy){
                 var t=Desktop.Current();if(t==null)return;
                 try{
                     Desktop.Pin(pins,t,k==4);
                     if(!t.Same(windows.SelectedItem as Target))RefreshWindows(t);
-                    ClearPlan();Hide();island.Display(k==4?"A pinned   ·   Ctrl+Alt+2 for B":"B pinned   ·   drag A to B",work,dock,false,voice.On);
+                    ClearPlan();ribbon.Hide();Hide();island.Display(k==4?"A pinned   ·   Ctrl+Alt+2 for B":"B pinned   ·   drag A to B",work,dock,false,voice.On);
                 }catch(Exception err){Expand();Status(err.Message);}
                 return;
             }

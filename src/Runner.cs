@@ -25,7 +25,7 @@ namespace Minnal {
         state.Text=(voice.On?"Listening   ·   ":"")+(Busy?"Working":pending!=null?"Review step "+(index+1):Guide?"Guide":"Ready");
         if(!stopHot)state.Text="F8 is unavailable";
         if(!Busy){
-            hint.Text=ImageOn?"Run shares the selected view with "+provider.Text+". Close private content first.":
+            hint.Text=Automatic&&pending!=null?"Auto continues eligible steps only. F8 stops. F9 pauses for a correction.":ImageOn?"Run shares the selected view with "+provider.Text+". Close private content first.":
             (showHot?keys[options.Hotkey]+" selects a window":"Select a window above")+"   ·   "+(Cloud?"Text only":"Try “open notepad”")+"   ·   Win + H for dictation";
         }
     }
@@ -47,8 +47,18 @@ namespace Minnal {
         if(Busy)return;
         memory="";prompt.Clear();pins.Reset();share.Checked=false;ClearPlan();ResizePanel(false);prompt.Focus();
     }
+    void BackFromBar(){
+        if(Busy){Steer();return;}
+        Expand();prompt.SelectAll();prompt.Focus();
+    }
+    void Fold(){
+        if(Busy)return;
+        Hide();island.Hide();layer.Hide();
+        var selected=windows.SelectedItem as Target;
+        ribbon.Open(work,dock,prompt.Text,voice.On,selected==null?"":selected.Name);
+    }
     void Expand(){
-        island.Hide();layer.Hide();annotating=false;
+        ribbon.Hide();island.Hide();layer.Hide();annotating=false;
         if(!Visible)Show();WindowState=FormWindowState.Normal;Activate();Snap();
     }
     void Shrink(){
@@ -62,7 +72,7 @@ namespace Minnal {
     }
     void Steer(){
         steer=true;layer.Hide();island.Hide();if(Busy){current.Cancel();return;}
-        if(history!="")memory="Last task: "+goal+"  Inputs sent: "+history;
+        if(history!=""&&localSteps==null)memory="Last task: "+goal+"  Inputs sent: "+history;
         Drop();Expand();Status("Change the instruction and run again. Earlier inputs remain in the app.");prompt.SelectAll();prompt.Focus();
     }
     void StopVoice(){voice.Stop();if(!closing)Sync();}
@@ -80,7 +90,8 @@ namespace Minnal {
     }
     void Heard(string words,float confidence){
         string s=words.Trim().TrimEnd('.','!','?');
-        if(s.Equals("stop",StringComparison.OrdinalIgnoreCase)||s.Equals("Minnal stop",StringComparison.OrdinalIgnoreCase)){Cancel();return;}
+        if(s.Equals("stop",StringComparison.OrdinalIgnoreCase)||s.Equals("Minnal stop",StringComparison.OrdinalIgnoreCase)||s.Equals("Minnal, stop",StringComparison.OrdinalIgnoreCase)){Cancel();return;}
+        if(!Enabled)return;
         if(!s.StartsWith("Minnal ",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("Minnal,",StringComparison.OrdinalIgnoreCase))return;
         s=s.Substring(6).TrimStart(' ',',');if(s.Length==0)return;
         if(Busy){queuedSpeech=s;steer=true;current.Cancel();return;}
@@ -102,7 +113,7 @@ namespace Minnal {
     }
     async void Start(){
         if(Busy||closing)return;
-        ClearPlan();steer=false;goal=prompt.Text.Trim();target=windows.SelectedItem as Target;
+        ribbon.Hide();ClearPlan();steer=false;goal=prompt.Text.Trim();target=windows.SelectedItem as Target;
         if(goal==""){Status("Type a task or use the microphone.");return;}
         try{
             localSteps=Recipe.Read(goal);
