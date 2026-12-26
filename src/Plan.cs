@@ -33,6 +33,8 @@ namespace Minnal {
         return new Step{action="edit",text=name,reason="CapCut  /  "+Edits[name].ToUpperInvariant()+"  ·  Check timeline focus and shortcut mapping."};
     }
     public static Step[] Read(string goal){
+        if(goal.StartsWith("/",StringComparison.Ordinal))return null;
+        goal=Apps.Expand(goal);
         var normalized=goal.ToLowerInvariant().Trim().TrimEnd('.');
         if(normalized=="capcut mark range a to b") goal="click a then mark in then click b then mark out";
         if(normalized=="capcut isolate a to b") goal="click a then split clip then click b then split clip";
@@ -41,6 +43,7 @@ namespace Minnal {
         if(clauses.Length>16)throw new InvalidOperationException("Use up to 16 local steps at once.");
         var steps=clauses.Select(Step.Local).ToArray();
         if(steps.Any(a=>a==null))return null;
+        if(steps.Any(a=>a.action=="switch")&&(steps.Length>1&&steps[steps.Length-1].action=="switch"||steps.Zip(steps.Skip(1),(a,b)=>a.action=="switch"&&b.action=="switch").Any(pair=>pair)))throw new InvalidOperationException("Follow each switch with a command for the new window.");
         if(steps.Length>1 && steps.Any(a=>a.action=="open"))throw new InvalidOperationException("Open the app first, then select it as your target.");
         return steps;
     }
@@ -64,6 +67,7 @@ namespace Minnal {
     // No provider-supplied assurance can authorize an action on its own.
     public static bool Auto(Step s,bool local,bool verified,bool editor,string goal){
         if(s.Annotation || s.Finished)return false;
+        if(s.action=="shortcut")return local && Apps.IsNavigation(s.text);
         if(s.action=="edit")return editor && local && new[]{"split","mark in","mark out","previous frame","next frame","forward 5 frames","back 5 frames","fit timeline","go to start","go to end","previous keyframe","next keyframe","stop playback"}.Contains(s.text);
         if(s.action=="key")return s.text!="enter" && s.text!="ctrl+a" && s.text!="ctrl+l";
         if(s.action=="move"||s.action=="scroll")return true;

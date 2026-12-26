@@ -99,9 +99,12 @@ namespace Minnal {
         tail=s.HasEnd?new Point(Step.Pixel(s.x2.Value,bounds.Width),Step.Pixel(s.y2.Value,bounds.Height)):dest;
         kind=s.action;
         int count=speed==0?4:speed==1?10:18;
+        double dx=dest.X-from.X,dy=dest.Y-from.Y;
+        double curve=Math.Min(40.0,Math.Sqrt(dx*dx+dy*dy)*.075);
         for(int i=1;i<=count;i++){
             token.ThrowIfCancellationRequested();phase=i;double pos=1-Math.Pow(1.0-i/(double)count,3);
-            head=new Point(from.X+(int)Math.Round((dest.X-from.X)*pos),from.Y+(int)Math.Round((dest.Y-from.Y)*pos));
+            double arc=4*pos*(1-pos)*curve;
+            head=new Point(from.X+(int)Math.Round(dx*pos),Math.Max(0,from.Y+(int)Math.Round(dy*pos-arc)));
             if(!Visible)Show();Refresh();await Task.Delay(14,token);
         }
         if(!hold){await Task.Delay(speed==0?35:speed==1?135:320,token);Hide();}
@@ -117,10 +120,15 @@ namespace Minnal {
                 ink.EndCap=LineCap.ArrowAnchor;ink.Width=5;g.DrawLine(edge,head,tail);g.DrawLine(ink,head,tail);
                 g.DrawEllipse(ink,tail.X-7,tail.Y-7,14,14);
             }
-            int r=10+phase%6;
+            int r=16-Math.Min(6,phase);
             g.DrawEllipse(edge,head.X-r,head.Y-r,2*r,2*r);g.DrawEllipse(ink,head.X-r,head.Y-r,2*r,2*r);
             var arrow=new[]{head,new Point(head.X+6,head.Y+27),new Point(head.X+13,head.Y+17),new Point(head.X+25,head.Y+14)};
-            g.DrawPolygon(edge,arrow);using(var mint=new SolidBrush(PaintKit.Mint))g.FillPolygon(mint,arrow);
+            g.DrawPolygon(edge,arrow);
+            using(var glass=new LinearGradientBrush(new Rectangle(head.X,head.Y,25,27),Color.White,PaintKit.Violet,52f)){
+                glass.InterpolationColors=new ColorBlend{Colors=new[]{Color.White,PaintKit.Mint,PaintKit.Violet},Positions=new[]{0f,.50f,1f}};
+                g.FillPolygon(glass,arrow);
+            }
+            using(var rim=new Pen(Color.White,1.25f))g.DrawLines(rim,new[]{arrow[1],arrow[0],arrow[3]});
         }
         using(var f=new Font("Segoe UI",10,FontStyle.Bold)){
             int w=Math.Min(320,TextRenderer.MeasureText(note,f).Width+28);

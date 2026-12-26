@@ -146,7 +146,10 @@ namespace Minnal {
     }
     public static bool BlockedField(bool editing){
         var f=AutomationElement.FocusedElement;
-        return f==null||f.Current.IsPassword||(editing && f.Current.ControlType==ControlType.Edit);
+        if(f==null||f.Current.IsPassword||(editing&&f.Current.ControlType==ControlType.Edit))return true;
+        string cls=(f.Current.ClassName??"").ToLowerInvariant();
+        string name=(f.Current.Name??"").ToLowerInvariant();
+        return cls.Contains("xterm")||cls.Contains("consolewindow")||name=="terminal"||name.StartsWith("terminal ")||name.StartsWith("terminal,");
     }
     static Input KeyEvent(ushort vk,ushort scan,uint flags){
         return new Input{type=1,data=new Payload{key=new Key{vk=vk,scan=scan,flags=flags}}};
@@ -157,8 +160,10 @@ namespace Minnal {
             case "alt":return 18;case "ctrl":return 17;case "shift":return 16;case "enter":return 13;case "tab":return 9;
             case "escape":return 27;case "pageup":return 33;case "pagedown":return 34;case "end":return 35;case "home":return 36;
             case "left":return 37;case "up":return 38;case "right":return 39;case "down":return 40;
+            case "0":return 48;case "1":return 49;case "2":return 50;
+            case "f3":return 114;case "f5":return 116;case "backslash":return 220;case "bracketleft":return 219;case "bracketright":return 221;
             case "space":return 32;case "c":case "d":case "r":case "m":case "j":case "k":case "b":case "z":case "i":case "o":case "x":case "a":case "f":case "l":case "t":return (ushort)Char.ToUpperInvariant(s[0]);
-            default:throw new InvalidOperationException("Unsupported key.");
+            default:if(s.Length==1&&s[0]>='a'&&s[0]<='z')return (ushort)Char.ToUpperInvariant(s[0]);throw new InvalidOperationException("Unsupported key.");
         }
     }
     static void Send(Target t,Input[] inputs,CancellationToken token) {
@@ -212,8 +217,8 @@ namespace Minnal {
         var list=new List<Input>();
         if(s.action=="type" && Step.Clean(s.text,500)){
             foreach(char c in s.text){list.Add(KeyEvent(0,c,4));list.Add(KeyEvent(0,c,6));}
-        }else if((s.action=="key" && Step.AllowedKey(s.text))||(s.action=="edit"&&t.Editor&&Recipe.Edits.ContainsKey(s.text))){
-            string chord=s.action=="edit"?Recipe.Edits[s.text]:s.text;
+        }else if(s.action=="shortcut"||(s.action=="key" && Step.AllowedKey(s.text))||(s.action=="edit"&&t.Editor&&Recipe.Edits.ContainsKey(s.text))){
+            string chord=s.action=="shortcut"?Apps.Chord(t,s.text):s.action=="edit"?Recipe.Edits[s.text]:s.text;
             var codes=chord.Split('+').Select(Code).ToList();
             foreach(var k in codes)list.Add(KeyEvent(k,0,(uint)(k>=33&&k<=40?1:0)));
             codes.Reverse();foreach(var k in codes)list.Add(KeyEvent(k,0,(uint)(k>=33&&k<=40?3:2)));

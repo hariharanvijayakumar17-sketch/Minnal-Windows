@@ -15,11 +15,29 @@ Download the installer from Releases, review the publisher information and run i
 3. Select **—** to fold the panel into the short glass command bar. Select **•••** or the Minnal icon for details. Press **Ctrl + Alt + Space** over another application to select it. Use the window list if another tool reserves that shortcut. Drag the Minnal name to dock at the left, middle or right of a display.
 4. Use **Guide** to see the target without sending input. **Review** pauses before each step. In **Auto**, review the initial action and plan, then choose **Start auto** to allow limited navigation. Use **F8** to stop and **F9** to revise. Movement, typing, a changed view or a focus change can interrupt work. Use the Stop button if shortcuts are unavailable.
 
+## Coding and other desktop tasks
+
+Open **Tools** to see shortcuts for VS Code, browsers, Word, Excel, PowerPoint, Notepad, Explorer and CapCut. Any supported, visible window can also use general clicking, typing, scrolling, drag, pointing and screen questions. Press Ctrl + Alt + Space in the app before starting. Keyboard shortcuts assume their default Windows bindings.
+
+| Try typing | What to expect |
+| --- | --- |
+| quick open main.py | Opens VS Code Quick Open and types the file name |
+| go to line 42 | Opens Go to Line, enters the number and waits for approval of Enter |
+| format document | Invokes your configured VS Code formatter |
+| switch to Chrome then next tab | Selects one uniquely matching open browser and requests review |
+| find on page deadline | Opens the browser's Find bar and fills the search term |
+| bold then center text | Applies Word formatting to the current selection |
+| next sheet | Changes the active worksheet in Excel |
+| /code Write a Python function to group records by date | Asks the selected AI provider for an editable draft |
+| /draft Rewrite the following paragraph in plain English | Paste the paragraph after the request and review the result |
+
+Local commands do not need an API key. A local **switch to** must name exactly one window and turns off cloud sharing. The AI cannot switch windows on its own. Use **Draft** to review, edit or copy generated content. **Save new file** writes UTF-8 without replacing an existing file. Drafts are not executed. Never paste secrets or share private code without permission. MINNAL cannot silently inspect a repository or run a terminal session.
+
 ## CapCut Desktop
 
-Work on a duplicate draft. Pause playback, select a timeline clip and position the playhead. Capture the CapCut window with the shortcut. Use the **CapCut** menu or try **split clip then next frame**. Verify that your shortcuts match CapCut defaults before sending input. Split uses Ctrl+B. Undo uses Ctrl+Z. I and O set range boundaries. For spatial work, pin the source and destination and review the drag. A changing preview or pop-up can interrupt an action.
+Work on a duplicate draft. Pause playback, select a timeline clip and position the playhead. Capture the CapCut window with the shortcut. Use **Tools → CapCut timeline** or try **split clip then next frame**. Verify that your shortcuts match CapCut defaults before sending input. Split uses Ctrl+B. Undo uses Ctrl+Z. I and O set range boundaries. For spatial work, pin the source and destination and review the drag. A changing preview or pop-up can interrupt an action.
 
-For a pinned range, pause the playhead and pin two positions in the same time ruler. Select **CapCut → Mark range between A and B**. Review each position and make sure clicking the ruler actually seeks on your layout. **Split at A and B** sends two splits. Keep the draft zoom and selection stable. Under **More editing tools** you can add text, add or visit keyframes, adjust the timeline view, open the crop or speed panel, rotate a clip and toggle audio. Check the selected clip and the app's custom key mapping before applying.
+For a pinned range, pause the playhead and pin two positions in the same time ruler. Select **Tools → CapCut timeline → Mark range between A and B**. Review each position and make sure clicking the ruler actually seeks on your layout. **Split at A and B** sends two splits. Keep the draft zoom and selection stable. Under **More editing tools** you can add text, add or visit keyframes, adjust the timeline view, open the crop or speed panel, rotate a clip and toggle audio. Check the selected clip and the app's custom key mapping before applying.
 
 For more complex requests, turn on cloud vision and ask the assistant to locate a text tool, suggest the next edit or guide you through the visible controls. Keep the editor on one monitor. You choose source media, verify edits and handle final export. Minnal cannot infer exact timestamps from a static image or guarantee compatibility with every CapCut version.
 

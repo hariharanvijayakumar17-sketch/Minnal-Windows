@@ -11,12 +11,22 @@ namespace Minnal {
  internal partial class MainPanel {
     const int MaxTurns=16;
     bool annotating,autoStarted;
+    string latestDraft="";
+    void EditDraft(){
+        if(Busy)return;
+        StopVoice();
+        using(var dialog=new Draft(latestDraft)){
+            dialog.ShowDialog(this);
+            latestDraft=dialog.Edited??latestDraft;
+        }
+    }
     uint stamp;
     string[] milestones=new string[0];
     void Sync(){
         foreach(Control c in new Control[]{settings,lab,refresh,windows,provider,mode,prompt,run,clips,clear,voiceBtn})c.Enabled=!Busy;
         share.Enabled=!Busy&&Cloud;
-        zoom.Enabled=!Busy&&frame!=null;apply.Enabled=!Busy&&pending!=null&&!Guide&&!pending.Annotation;
+        zoom.Text=latestDraft!=""&&pending==null?"Draft":"Zoom";
+        zoom.Enabled=!Busy&&(frame!=null||latestDraft!="");apply.Enabled=!Busy&&pending!=null&&!Guide&&!pending.Annotation;
         next.Enabled=apply.Enabled&&(localSteps!=null?index+1<localSteps.Length:round<MaxTurns&&count<options.Limit);
         next.Text=Automatic&&!autoStarted?"Start auto":"Apply + continue";
         stats.Text=count+" / "+options.Limit+" requests   ·   "+(timing==""?"Ready":timing);
@@ -45,7 +55,7 @@ namespace Minnal {
     }
     void NewTask(){
         if(Busy)return;
-        memory="";prompt.Clear();pins.Reset();share.Checked=false;ClearPlan();ResizePanel(false);prompt.Focus();
+        memory="";latestDraft="";prompt.Clear();pins.Reset();share.Checked=false;ClearPlan();ResizePanel(false);prompt.Focus();
     }
     void BackFromBar(){
         if(Busy){Steer();return;}
@@ -122,13 +132,13 @@ namespace Minnal {
                 else{Desktop.Launch(localSteps[0].text);Shrink();}return;
             }
             if(localSteps==null&&!Cloud){Status("For free-form tasks choose a provider and enter its key. Local examples include click File, scroll down, type Hello and press tab.");return;}
-            if(target==null&&(localSteps!=null||ImageOn)){Status("Select a window first. Use the shortcut while the app is active.");return;}
+            if(target==null&&((localSteps!=null&&localSteps[0].action!="switch")||(localSteps==null&&ImageOn))){Status("Select a window first. Use the shortcut while the app is active.");return;}
             if(Automatic&&!stopHot){Status("Auto needs the F8 stop key. Close other tools using F8 or choose Review.");return;}
             if(localSteps!=null){
-                if(localSteps.Any(s=>s.action=="edit")&&!target.Editor){Status("CapCut commands require a CapCut Desktop window. Select a timeline clip first.");return;}
+                if(!localSteps.Any(s=>s.action=="switch")&&localSteps.Any(s=>s.action=="edit")&&!target.Editor){Status("CapCut commands require a CapCut Desktop window. Select a timeline clip first.");return;}
                 milestones=localSteps.Select(Recipe.Title).ToArray();UpdatePlan();
             }
-            requestContext=Recipe.Context(target!=null&&target.Editor,Guide,options.Instructions,memory);
+            requestContext=Recipe.Context(target!=null&&target.Editor,Guide,options.Instructions,memory)+Apps.Context(target);
             await Work(token=>Loop(token));
         }catch(Exception ex){Expand();Status(ex.Message);}
     }
@@ -185,12 +195,30 @@ namespace Minnal {
         while(true){
             token.ThrowIfCancellationRequested();var timer=Stopwatch.StartNew();Drop();
             bool local=localSteps!=null,matched=false;
+            bool changed=false;
+            if(local&&localSteps[index].action=="switch"){
+                if(Guide)throw new InvalidOperationException("In Guide mode, select the requested app yourself.");
+                var selected=Apps.Match(Desktop.Windows(),localSteps[index].text);
+                target=selected;changed=true;autoStarted=false;memory="";pins.Reset();
+                ready=false;
+                try{
+                    windows.Items.Clear();windows.Items.Add("Choose a window");
+                    foreach(var item in Desktop.Windows()){
+                        int pos=windows.Items.Add(item);if(item.Same(selected))windows.SelectedIndex=pos;
+                    }
+                    share.Checked=false;
+                }finally{ready=true;}
+                await Focus(token);
+                trail.Add("Selected "+selected.Name);index++;UpdatePlan();
+                if(index==localSteps.Length){quiet=true;island.Display("Switched to "+selected.ProcessName,work,dock,false,voice.On);return;}
+            }
             if(local||ImageOn){
-                if(index==0)await Focus(token);
+                if(index==0&&!changed)await Focus(token);
                 frame=ReadWindow(token);
                 Progress("Reading window");
             }else Hide();
             var s=local?localSteps[index]:null;
+            if(local && s.action=="shortcut")Apps.Chord(target,s.text);
             if(local&&s.action=="pins")s=pins.Get(s,target,frame.Bounds);
             if(local&&s.action=="find"){
                 var found=await Resolve(s.label,950,token);
@@ -210,9 +238,14 @@ namespace Minnal {
             timing=(local?"Local":"AI")+" "+timer.ElapsedMilliseconds+" ms";UpdatePlan();
             if(frame!=null){Desktop.Still(target,stamp);preview.UpdateFrame(frame.Image,null);}
             if(s.Finished){
-                Remember(s.text);Status("Model response   /   "+s.text);if(options.Speak)voice.Say(s.text);return;
+                if(s.action=="draft"){
+                    latestDraft=s.text;Remember(s.reason??"Draft ready");
+                    Status("Draft ready. Select Draft to review, edit, copy or save as a new file.\r\n"+s.text);
+                }else{Remember(s.text);Status("Model response   /   "+s.text);if(options.Speak)voice.Say(s.text);}
+                return;
             }
             if(frame==null)throw new InvalidOperationException("An action needs an image. Select a window and enable sharing.");
+            if(s.action=="shortcut")s.reason=Apps.Profile(target)+"   /   "+Apps.Chord(target,s.text).ToUpperInvariant()+"   ·   "+s.reason;
             if(s.action=="edit"&&!target.Editor)throw new InvalidOperationException("Refused a CapCut shortcut outside CapCut.");
             pending=s;preview.UpdateFrame(frame.Image,s);Describe();
             if(Guide||s.Annotation){
@@ -242,7 +275,7 @@ namespace Minnal {
         if(s.IsPoint){
             island.Hide();await layer.Draw(frame.Bounds,s,options.Pace,token,false);
         }
-        if(s.action=="type"||s.action=="key"||s.action=="edit"){
+        if(s.action=="type"||s.action=="key"||s.action=="edit"||s.action=="shortcut"){
             var check=Task.Run(()=>Desktop.BlockedField(s.action=="edit"));
             if(await Task.WhenAny(check,Task.Delay(1200,token))!=check||check.IsFaulted||await check)
                 throw new InvalidOperationException("Input field could not be verified. Select the intended field or timeline.");

@@ -25,6 +25,12 @@ Minnal is an independent Windows implementation. It uses the public behaviour de
 5. [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) and real pointer placement deliver inputs. A drag releases the button in a finally block. [Last input timing](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getlastinputinfo) helps detect user activity without recording keystrokes. See also [screen scaling](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-screenscaling).
 6. For a continuing task, wait for the app to settle, capture the new view, then choose the next step. Network delay is independent of action pacing. Use the local benchmark only for image-processing costs. It cannot predict cloud model latency or end-to-end success.
 
+## App profiles and coding
+
+Default mappings follow the [VS Code reference](https://code.visualstudio.com/docs/reference/default-keybindings), [Chrome shortcuts](https://support.google.com/chrome/answer/157179?hl=en) and [Word shortcuts](https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2). The name of the foreground process is checked before sending a mapped chord. An explicit local switch must match one allowed window, resets screen sharing and pauses for review. The model can suggest a known shortcut within the selected app. It cannot send an arbitrary key chord, request a target switch, execute a draft or write a file on its own.
+
+In the Windows checks, two local test pages and two source documents with unique names are opened in disposable profiles. The runner verifies that the active title changes to the expected document after navigation. [VS Code user data isolation](https://code.visualstudio.com/docs/configure/command-line) keeps tests separate from a developer profile. These tests do not cover every desktop program or customized key map.
+
 ## CapCut workflow
 
 [Split](https://www.capcut.com/features/how-to-split-a-video-capcut-workflow), [range markers](https://www.capcut.com/help/export-clip-of-video), [undo](https://www.capcut.com/resource/how-to-undo-a-split-in-capcut) and [desktop controls](https://www.capcut.com/resource/capcut-desktop-tutorial) inform the local mappings. The selected window must belong to CapCut. These commands operate through the focused editor, without modifying internal project files.

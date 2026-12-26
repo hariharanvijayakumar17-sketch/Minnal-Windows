@@ -58,6 +58,33 @@ class Checks {
     Assert(Recipe.Edits["add text"]=="ctrl+t"&&Recipe.Edits["add keyframe"]=="shift+alt+k","timeline shortcuts");
     Assert(!Recipe.Auto(Step.Local("duplicate clip"),true,true,true,"duplicate clip"),"duplicate always reviewed");
     var fake=new Fake();
+    var editor=new Target{Name="main.py - Visual Studio Code",ProcessName="Code"};
+    var browser=new Target{Name="Window - Chrome",ProcessName="chrome"};
+    var word=new Target{Name="Doc - Word",ProcessName="WINWORD"};
+    Assert(Apps.Chord(editor,"format document")=="shift+alt+f","VS Code format mapping");
+    Assert(Apps.Chord(browser,"previous tab")=="ctrl+shift+tab","browser navigation mapping");
+    Assert(Apps.Chord(word,"bold")=="ctrl+b","Word format mapping");
+    Assert(Apps.Profile(new Target{ProcessName="Excel"})=="Excel","spreadsheet detection");
+    Assert(Apps.Match(new[]{editor,browser},"main.py")==editor,"switch match by window title");
+    bool conflict=false;try{Apps.Match(new[]{editor,editor},"Code");}catch(InvalidOperationException){conflict=true;}
+    Assert(conflict,"ambiguous target rejection");
+    bool wrong=false;try{Apps.Chord(word,"quick open");}catch(InvalidOperationException){wrong=true;}
+    Assert(wrong,"wrong profile rejected");
+    Assert(Recipe.Read("go to line 42").Select(x=>x.text).SequenceEqual(new[]{"go to line","42","enter"}),"line navigation plan");
+    Assert(Recipe.Read("quick open main.py")[1].text=="main.py","quick open plan");
+    Assert(Recipe.Read("switch to Chrome then next tab")[0].action=="switch","explicit local app switch");
+    Invalid("{\"action\":\"switch\",\"text\":\"Chrome\"}","AI cannot change target");
+    Invalid("{\"action\":\"shortcut\",\"text\":\"run terminal\"}","unknown shortcuts rejected");
+    Assert(Recipe.Read("/code new loop then type result")==null,"draft separate from local commands");
+    Assert(Step.Parse("{\"action\":\"draft\",\"text\":\"def f():\\n    return 42\"}").Finished,"multiline code output");
+    Assert(!Draft.Valid("bad\u202etext"),"draft directional override rejection");
+    string file=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString()+".txt");
+    try{
+        Draft.SaveNew(file,"hello வணக்கம்");
+        Assert(System.IO.File.ReadAllText(file)=="hello வணக்கம்","UTF-8 draft file");
+        bool blocked=false;try{Draft.SaveNew(file,"replace");}catch(System.IO.IOException){blocked=true;}
+        Assert(blocked && System.IO.File.ReadAllText(file)=="hello வணக்கம்","preserve existing file");
+    }finally{if(System.IO.File.Exists(file))System.IO.File.Delete(file);}
     Assert(Step.Parse("{\"action\":\"drag\",\"x\":5,\"y\":9,\"x2\":600,\"y2\":890}").HasEnd,"drag endpoint");
     Invalid("{\"action\":\"drag\",\"x\":5,\"y\":9}","missing endpoint");
     Invalid("{\"action\":\"drag\",\"x\":5,\"y\":9,\"x2\":1001,\"y2\":600}","invalid endpoint");

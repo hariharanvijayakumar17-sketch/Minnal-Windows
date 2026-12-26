@@ -73,6 +73,17 @@ class PanelChecks {
                     Pass(!Get<Button>("apply").Enabled&&await Has(target,"Typed 12 characters"),"cancel prevents pending text");
                     input.Text="split clip";Press("run");
                     Pass(Result().Contains("CapCut Desktop"),"CapCut shortcut guard");
+                    input.Text="switch to Minnal Practice then format document";Press("run");
+                    await Until(()=>Get<Button>("run").Enabled);
+                    Pass(Result().Contains("unavailable") && !Get<Button>("apply").Enabled,"cross-window profile mismatch blocked");
+                    input.Text="switch to Minnal Practice then click Start";Press("run");
+                    await Until(()=>Get<Button>("run").Enabled);
+                    Pass(Get<Button>("apply").Enabled && Get<Step>("pending").action=="click","switch window and review");
+                    Call("Cancel");
+                    using(var draft=new Draft("def add(a,b):\n    return a+b")){
+                        draft.Show(f);await Task.Delay(150);draft.Close();
+                        Pass(draft.Edited.Contains("return a+b"),"code draft editor");
+                    }
                     var options=new Options{GoogleKey="non-credential",Save=true,Instructions="Keep replies short"};
                     options.Store();
                     try{

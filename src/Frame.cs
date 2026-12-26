@@ -32,14 +32,32 @@ namespace Minnal {
         }
     }
     public void Dispose() { Image.Dispose(); }
+    static byte[] SampleRows(Bitmap picture){
+        int w=picture.Width,h=picture.Height;
+        var samples=new byte[((w+4)/5)*((h+4)/5)*3];
+        int bytes=picture.PixelFormat==PixelFormat.Format24bppRgb?3:4;
+        var row=new byte[w*bytes];
+        var data=picture.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,picture.PixelFormat);
+        try{
+            int dest=0;
+            for(int y=0;y<h;y+=5){
+                Marshal.Copy(IntPtr.Add(data.Scan0,y*data.Stride),row,0,row.Length);
+                for(int i=0;i<row.Length;i+=5*bytes){
+                    samples[dest++]=row[i];samples[dest++]=row[i+1];samples[dest++]=row[i+2];
+                }
+            }
+            return samples;
+        }finally{picture.UnlockBits(data);}
+    }
     public bool Similar(Frame other,Step p) {
         if(other.Title!=Title || other.Bounds!=Bounds || Image.Size!=other.Image.Size)return false;
         int changed=0,total=0,near=0;
         int x0=p.IsPoint?Step.Pixel(p.x.Value,Image.Width):0,y0=p.IsPoint?Step.Pixel(p.y.Value,Image.Height):0;
         int x1=p.HasEnd?Step.Pixel(p.x2.Value,Image.Width):0,y1=p.HasEnd?Step.Pixel(p.y2.Value,Image.Height):0;
-        for(int y=0;y<Image.Height;y+=5)for(int x=0;x<Image.Width;x+=5) {
-            Color a=Image.GetPixel(x,y),b=other.Image.GetPixel(x,y);
-            if(Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)>85){
+        var left=SampleRows(Image);var right=SampleRows(other.Image);
+        int offset=0;
+        for(int y=0;y<Image.Height;y+=5)for(int x=0;x<Image.Width;x+=5,offset+=3) {
+            if(Math.Abs(left[offset]-right[offset])+Math.Abs(left[offset+1]-right[offset+1])+Math.Abs(left[offset+2]-right[offset+2])>85){
                 changed++;
                 if(p.IsPoint && Math.Abs(x-x0)<22 && Math.Abs(y-y0)<17)near++;
                 if(p.HasEnd && Math.Abs(x-x1)<22 && Math.Abs(y-y1)<17)near++;

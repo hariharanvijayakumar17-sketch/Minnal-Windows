@@ -56,6 +56,21 @@ jobs:
             command.png
             review.png
           if-no-files-found: warn
+      - name: Verify real browser and VS Code navigation in isolated profiles
+        shell: pwsh
+        run: |
+          $chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          if (!(Test-Path $chrome)) { $chrome = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" }
+          $code = "$env:ProgramFiles\Microsoft VS Code\Code.exe"
+          if (!(Test-Path $code)) {
+            $code = "$env:RUNNER_TEMP\vscode\Code.exe"
+            Invoke-WebRequest 'https://update.code.visualstudio.com/latest/win32-x64-archive/stable' -OutFile "$env:RUNNER_TEMP\editor.zip"
+            Expand-Archive "$env:RUNNER_TEMP\editor.zip" -DestinationPath "$env:RUNNER_TEMP\vscode"
+            $sig = Get-AuthenticodeSignature $code
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Unexpected editor signature' }
+          }
+          .\AppChecks.exe --isolated-apps "$chrome" "$code"
+          if ($LASTEXITCODE) { throw 'App tab checks failed' }
       - name: Upload verified installer
         uses: actions/upload-artifact@v6
         with:

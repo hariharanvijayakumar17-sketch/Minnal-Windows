@@ -89,7 +89,7 @@ namespace Minnal {
         provider=SelectBox("Provider",368,140,164,"Local only","Gemini","NVIDIA");
         mode=SelectBox("Action mode",542,140,158,"Guide","Review","Auto");mode.SelectedIndex=1;
         share=Put(new CheckBox{Text="Share window",BackColor=Color.Transparent,ForeColor=Color.White},20,177,157,30);
-        clips=ActionButton("CapCut",178,174,97,delegate{ClipMenu();});
+        clips=ActionButton("Tools",178,174,97,delegate{ToolsMenu();});
         clear=ActionButton("New task",283,174,105,delegate{NewTask();});
         expand=ActionButton("Details",396,174,107,delegate{ResizePanel(!detail);});
         stop=ActionButton("Stop   F8",550,174,150,delegate{Cancel();});stop.ForeColor=Color.FromArgb(255,171,174);
@@ -108,7 +108,7 @@ namespace Minnal {
         help.SetToolTip(mode,"Guide draws on screen. Review asks before each step. Auto performs limited navigation, with review for other actions.");
         help.SetToolTip(heading,"Drag to the top left, center or right of a monitor.");
         help.SetToolTip(lab,"Open the offline training window for clicking, typing and dragging.");
-        help.SetToolTip(clips,"Shortcuts for a selected CapCut timeline. Check the key map in CapCut.");
+        help.SetToolTip(clips,"Coding, writing, browser, document, file and CapCut commands.");
         preview.Corrected=Describe;
         island=new Island(BackFromBar,Cancel);layer=new GuideLayer();
         ribbon=new Ribbon(delegate(string line,bool submit){
@@ -216,6 +216,25 @@ namespace Minnal {
             Status("Click Run, then approve each step to try the practice window. No API key is needed.");
         }catch{Status("Open Minnal.exe --practice and select the new window.");}
     }
+    void ToolsMenu(){
+        var menu=new ContextMenuStrip();
+        menu.Items.Add("Code draft with AI",null,delegate{prompt.Text="/code ";prompt.Focus();prompt.SelectionStart=prompt.Text.Length;});
+        menu.Items.Add("Write or revise with AI",null,delegate{prompt.Text="/draft ";prompt.Focus();prompt.SelectionStart=prompt.Text.Length;});
+        menu.Items.Add("Open draft editor",null,delegate{EditDraft();});
+        menu.Items.Add(new ToolStripSeparator());
+        string selected=Apps.Profile(windows.SelectedItem as Target);
+        foreach(var app in Apps.Maps.OrderByDescending(t=>t.Key==selected)){
+            var sub=new ToolStripMenuItem(app.Key);
+            foreach(var pair in app.Value){
+                string name=pair.Key;
+                sub.DropDownItems.Add(name+"     "+pair.Value.ToUpperInvariant(),null,delegate{prompt.Text=name;prompt.Focus();});
+            }
+            menu.Items.Add(sub);
+        }
+        menu.Items.Add("CapCut timeline…",null,delegate{BeginInvoke((Action)ClipMenu);});
+        menu.Closed+=delegate{BeginInvoke((Action)delegate{menu.Dispose();});};
+        menu.Show(clips,0,clips.Height);
+    }
     void ClipMenu(){
         var menu=new ContextMenuStrip();
         foreach(var entry in Recipe.Edits){
@@ -236,7 +255,9 @@ namespace Minnal {
         menu.Show(clips,0,clips.Height);
     }
     void Zoom(){
-        if(frame==null||Busy)return;
+        if(Busy)return;
+        if(latestDraft!=""&&pending==null){EditDraft();return;}
+        if(frame==null)return;
         using(var dialog=new Form{Text="Minnal   /   Left click adjusts start, right click adjusts end   ·   Esc to return",StartPosition=FormStartPosition.CenterParent,KeyPreview=true,WindowState=FormWindowState.Maximized})
         using(var enlarged=new Preview{Dock=DockStyle.Fill}){
             enlarged.UpdateFrame(frame.Image,pending);
