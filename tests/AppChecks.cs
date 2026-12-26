@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -9,6 +11,34 @@ using Minnal;
 
 // Disposable Windows runner only. All editor input is scoped to freshly created documents.
 class AppChecks {
+    [DllImport("user32.dll")]static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll")]static extern IntPtr GetAncestor(IntPtr h,int type);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,System.Text.StringBuilder name,int size);
+    static void DescribeCover(Target t){
+        var b=Desktop.Area(t);
+        for(int y=10;y<b.Height;y+=60)for(int x=10;x<b.Width;x+=60){
+            var cover=GetAncestor(WindowFromPoint(new Point(b.X+x,b.Y+y)),2);
+            if(cover==t.Handle)continue;
+            var cls=new System.Text.StringBuilder(160);
+            GetClassName(cover,cls,cls.Capacity);
+            Console.WriteLine("Test surface {0} blocked at {1},{2} by window class {3}",b,x,y,cls);
+            return;
+        }
+    }
+    static async Task<Frame> Ready(Target t,CancellationToken token){
+        // Wait out Windows startup notifications. Never send input through an overlay.
+        for(int attempt=0;;attempt++){
+            token.ThrowIfCancellationRequested();
+            Desktop.Flush();
+            try{return Desktop.Capture(t,1024);}
+            catch(InvalidOperationException e){
+                if(!e.Message.StartsWith("Another window covers"))throw;
+                if(attempt==0||attempt==15)DescribeCover(t);
+                if(attempt==15)throw;
+            }
+            await Task.Delay(600,token);
+        }
+    }
     static string Q(string text){return "\""+text+"\"";}
     static async Task Verify(string exe,bool editor){
         var id="Minnal"+Guid.NewGuid().ToString("N").Substring(0,9);
@@ -21,7 +51,7 @@ class AppChecks {
         foreach(string file in files)File.WriteAllText(file,editor?"// Isolated editor test":"<title>"+Path.GetFileNameWithoutExtension(file)+"</title><p>Test</p>");
         if(editor){
             Directory.CreateDirectory(Path.Combine(profile,"User"));
-            File.WriteAllText(Path.Combine(profile,"User","settings.json"),"{\"workbench.startupEditor\":\"none\",\"telemetry.telemetryLevel\":\"off\",\"update.mode\":\"none\",\"window.restoreWindows\":\"none\"}");
+            File.WriteAllText(Path.Combine(profile,"User","settings.json"),"{\"workbench.startupEditor\":\"none\",\"telemetry.telemetryLevel\":\"off\",\"update.mode\":\"none\",\"window.restoreWindows\":\"none\",\"window.newWindowDimensions\":\"maximized\",\"workbench.editor.enablePreview\":false}");
         }
         string args=(editor?"--new-window --disable-extensions --user-data-dir ":"--no-first-run --no-default-browser-check --new-window --user-data-dir=")+Q(profile)+" "+String.Join(" ",files.Select(file=>Q(editor?file:new Uri(file).AbsoluteUri)));
         var expected=editor?"VS Code":"Browser";
@@ -40,7 +70,7 @@ class AppChecks {
                 t=Desktop.Current();
                 if(t==null||!t.Name.Contains(id)||Apps.Profile(t)!=expected)throw new Exception("Test window lost focus.");
                 string destination=t.Name.Contains(a)?b:a;
-                using(var frame=Desktop.Capture(t,1024)){
+                using(var frame=await Ready(t,token)){
                     await Desktop.Execute(t,frame,Step.Local(editor?"next editor":"next tab"),0,token);
                 }
                 for(int i=0;i<20;i++){
