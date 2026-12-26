@@ -1,0 +1,53 @@
+name: Windows desktop checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and run offline checks
+        shell: cmd
+        run: build.cmd verify
+      - name: Build per-user installer
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $nsis)) { choco install nsis --yes --no-progress }
+          & $nsis packaging\Minnal.nsi
+          if ($LASTEXITCODE) { throw 'Installer build failed' }
+      - name: Install, launch and uninstall
+        shell: pwsh
+        run: |
+          $setup = Start-Process .\Minnal-Setup-0.2.0.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed $($setup.ExitCode)" }
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\Minnal'
+          $app = Start-Process "$folder\Minnal.exe" -PassThru
+          Start-Sleep 4
+          $app.Refresh()
+          if ($app.HasExited -or $app.MainWindowTitle -ne 'Minnal') { throw 'App did not open' }
+          Write-Host "Opened $($app.MainWindowTitle)"
+          $app.CloseMainWindow()
+          if (!$app.WaitForExit(8000)) { throw 'App did not exit' }
+          Start-Process "$folder\Uninstall.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 2
+          if (Test-Path "$folder\Minnal.exe") { throw 'App still installed' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Minnal') { throw 'Registration remains' }
+      - name: Verify Windows UI Automation and real input in the private practice window
+        shell: cmd
+        run: NativeChecks.exe --isolated-practice
+      - name: Upload verified installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minnal-Windows
+          path: |
+            Minnal.exe
+            Minnal-Setup-0.2.0.exe
+          if-no-files-found: error

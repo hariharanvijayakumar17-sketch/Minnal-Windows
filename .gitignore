@@ -1,0 +1,8 @@
+*.exe
+*.pdb
+*.dat
+*.zip
+.env*
+.vs/
+bin/
+obj/
