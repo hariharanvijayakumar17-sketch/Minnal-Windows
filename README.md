@@ -1,0 +1,43 @@
+<p align="center"><img src="assets/Minnal.png" width="108" alt="Minnal glass lightning logo"></p>
+<h1 align="center">Minnal for Windows</h1>
+<p align="center">A top-of-screen assistant for pointing, typing and working through visible desktop tasks.</p>
+
+[Releases](https://github.com/hariharanvijayakumar17-sketch/Minnal-Windows/releases) · [Windows checks](https://github.com/hariharanvijayakumar17-sketch/Minnal-Windows/actions)
+
+**0.2 preview** for Windows 10/11 with .NET Framework 4.8. This independent project uses Windows input APIs, optional models and an original interface. It does not connect to a ChatGPT account or require a model running on your PC.
+
+## First five minutes
+
+Download the installer from Releases, review the publisher information and run it as your regular Windows user. This preview is unsigned. Use the included source to inspect or build it yourself. There is no Windows service or startup task.
+
+1. Click **Practice**. A local sample window opens. Run the suggested command. Click **Apply + continue** to send the first click, then check and apply the proposed text. You can try this without an API key.
+2. Point at the mint square in Practice and press **Ctrl + Alt + 1**. Move your mouse to the destination inside the same window and press **Ctrl + Alt + 2**. Open the bar and run **drag A to B**. Review both ends. A left click corrects the start, a right click adjusts the destination.
+3. Press **Ctrl + Alt + Space** over another application to select it. Use the window list if another tool reserves that shortcut. Drag the Minnal name to dock at the left, middle or right of a display.
+4. Use **Guide** to see the target without sending input. **Review** pauses before each step. In **Auto**, review the initial action and plan, then choose **Start auto** to allow limited navigation. Use **F8** to stop and **F9** to revise. Movement, typing, a changed view or a focus change can interrupt work. Use the Stop button if shortcuts are unavailable.
+
+## CapCut Desktop
+
+Work on a duplicate draft. Pause playback, select a timeline clip and position the playhead. Capture the CapCut window with the shortcut. Use the **CapCut** menu or try **split clip then next frame**. Verify that your shortcuts match CapCut defaults before sending input. Split uses Ctrl+B. Undo uses Ctrl+Z. I and O set range boundaries. For spatial work, pin the source and destination and review the drag. A changing preview or pop-up can interrupt an action.
+
+For more complex requests, turn on cloud vision and ask the assistant to locate a text tool, suggest the next edit or guide you through the visible controls. Keep the editor on one monitor. You choose source media, verify edits and handle final export. Minnal cannot infer exact timestamps from a static image or guarantee compatibility with every CapCut version.
+
+## Providers and voice
+
+Add a key in Settings and choose Gemini or NVIDIA. Keep sharing off and ask **Reply with Ready** for a text check. Check **Share window** only after hiding sensitive data. Model IDs, request limits, instructions, opening shortcut and action speed are configurable.
+ 
+- [Google AI Studio](https://aistudio.google.com/apikey) · gemini-3.5-flash-lite. [Pricing and free-tier data use](https://ai.google.dev/gemini-api/docs/pricing).
+- [NVIDIA](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b) · nvidia/nemotron-3.5-super-vl-120b-a12b. [Development and testing terms](https://docs.api.nvidia.com/nim/docs/product).
+
+Use an unbilled project for zero spend. Quotas, latency and access depend on the provider. The local cap counts attempts per launch. Failed calls count and no quota errors are automatically retried. There is a separate limit of 16 model calls per task. **New task** clears the current conversation, pins and sharing. Stop ends pending work but cannot undo input already sent.
+
+**Mic** uses the installed Windows desktop speech recognizer. Accept the prompt only when you intend to listen. Say “Minnal, scroll down” or “stop”. Click Mute to end listening. Recognition depends on installed languages and audio devices. For dictation, click the command box and use Win + H. You can type Tamil, Tanglish or English with the AI providers. Optional spoken replies use a Windows voice.
+
+## Safety and privacy
+
+- Local commands include open notepad, open calculator, open explorer, click File, point to File, press tab, type Hello, scroll down, drag A to B. Exact launch commands open the application immediately outside Guide. Other inputs have a review stage. Simple command sequences use “then”. Text after “type” is literal.
+- Cloud mode shares the prompt, preferences, recent task context and, if enabled, a visible client-area image. Follow-up steps may expose newly opened content. Window coverage checks are sampled. Keep private screens and notifications away. Screenshot and plan data remain in memory locally. Remember settings protects saved keys using Windows DPAPI for the current account. Uncheck Remember and apply to remove saved settings.
+- Check every proposed action. Auto only performs a limited set of input types and known labels after initial approval. Confirm clicks that cannot be matched, drags and AI-generated typing manually. Avoid sensitive tasks, elevated apps, terminals, financial information and credentials. F8 can stop a sequence but cannot reverse changes. No input guard is foolproof.
+
+## Build
+
+From a Windows command prompt with .NET Framework 4.8 and desktop reference assemblies, run **build.cmd**. Run **Benchmark.cmd** for local synthetic image comparison and request preparation times. For a setup executable, compile **packaging/Minnal.nsi** with NSIS 3. The Windows CI workflow tests setup, launch and uninstall on a disposable runner, then exercises input on a dedicated practice window. Never run those native checks during other desktop work.
