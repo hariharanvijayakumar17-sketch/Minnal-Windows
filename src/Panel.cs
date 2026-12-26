@@ -81,7 +81,7 @@ namespace Minnal {
         var mini=ActionButton("—",592,9,50,delegate{Fold();});
         var quit=ActionButton("×",650,9,50,delegate{Close();});quit.Font=new Font("Segoe UI",15);
         mini.AccessibleName="Minimize to top bar";quit.AccessibleName="Exit";
-        prompt=Put(new TextBox{Multiline=true,MaxLength=2000,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,Font=new Font("Segoe UI",12),BackColor=PaintKit.Card,ForeColor=Color.White,AccessibleName="What should Minnal do?"},32,68,456,48);
+        prompt=Put(new TextBox{Multiline=true,MaxLength=2000,ScrollBars=ScrollBars.None,BorderStyle=BorderStyle.None,Font=new Font("Segoe UI",12),BackColor=PaintKit.Card,ForeColor=Color.White,AccessibleName="What should Minnal do?"},32,68,456,48);
         voiceBtn=ActionButton("Mic",506,72,77,delegate{ToggleVoice();});
         run=ActionButton("Run   ↵",592,72,108,delegate{Start();},true);
         windows=SelectBox("Target window",20,140,289);windows.DropDownWidth=590;
@@ -219,10 +219,18 @@ namespace Minnal {
     void ClipMenu(){
         var menu=new ContextMenuStrip();
         foreach(var entry in Recipe.Edits){
-            var name=entry.Key;menu.Items.Add(name+"    ·    "+entry.Value.ToUpperInvariant(),null,delegate{prompt.Text="CapCut "+name;prompt.Focus();});
+            var name=entry.Key;
+            ToolStripItemCollection group=menu.Items;
+            if(menu.Items.Count>8){
+                if(menu.Items.Count==9)menu.Items.Add(new ToolStripMenuItem("More editing tools"));
+                group=((ToolStripMenuItem)menu.Items[9]).DropDownItems;
+            }
+            group.Add(name+"    ·    "+entry.Value.ToUpperInvariant(),null,delegate{prompt.Text="CapCut "+name;prompt.Focus();});
         }
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Drag A to B",null,delegate{prompt.Text="drag A to B";Status("Pin the source and destination in the selected window with Ctrl+Alt+1 and Ctrl+Alt+2. Review before applying.");});
+        menu.Items.Add("Mark range between A and B",null,delegate{prompt.Text="CapCut mark range A to B";prompt.Focus();});
+        menu.Items.Add("Split at A and B",null,delegate{prompt.Text="CapCut isolate A to B";prompt.Focus();});
         menu.Items.Add("Split, advance a frame",null,delegate{prompt.Text="split clip then next frame";prompt.Focus();});
         menu.Closed+=delegate{BeginInvoke((Action)delegate{menu.Dispose();});};
         menu.Show(clips,0,clips.Height);

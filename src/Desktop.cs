@@ -154,10 +154,10 @@ namespace Minnal {
     static Input MouseEvent(uint flags,int delta){return new Input{type=0,data=new Payload{mouse=new Mouse{flags=flags,delta=delta}}};}
     static ushort Code(string s){
         switch(s){
-            case "ctrl":return 17;case "shift":return 16;case "enter":return 13;case "tab":return 9;
+            case "alt":return 18;case "ctrl":return 17;case "shift":return 16;case "enter":return 13;case "tab":return 9;
             case "escape":return 27;case "pageup":return 33;case "pagedown":return 34;case "end":return 35;case "home":return 36;
             case "left":return 37;case "up":return 38;case "right":return 39;case "down":return 40;
-            case "space":return 32;case "b":case "z":case "i":case "o":case "x":case "a":case "f":case "l":case "t":return (ushort)Char.ToUpperInvariant(s[0]);
+            case "space":return 32;case "c":case "d":case "r":case "m":case "j":case "k":case "b":case "z":case "i":case "o":case "x":case "a":case "f":case "l":case "t":return (ushort)Char.ToUpperInvariant(s[0]);
             default:throw new InvalidOperationException("Unsupported key.");
         }
     }

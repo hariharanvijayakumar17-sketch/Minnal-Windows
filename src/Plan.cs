@@ -7,7 +7,12 @@ namespace Minnal {
  public static class Recipe {
     public static readonly Dictionary<string,string> Edits=new Dictionary<string,string>{
         {"split","ctrl+b"},{"undo","ctrl+z"},{"play/pause","space"},{"mark in","i"},{"mark out","o"},
-        {"range","shift+x"},{"previous frame","left"},{"next frame","right"}
+        {"range","shift+x"},{"previous frame","left"},{"next frame","right"},
+        {"forward 5 frames","shift+right"},{"back 5 frames","shift+left"},{"go to start","home"},{"go to end","end"},
+        {"fit timeline","shift+z"},{"add text","ctrl+t"},{"mute clip","m"},{"speed panel","ctrl+r"},
+        {"rotate 90","r"},{"crop tool","ctrl+shift+c"},{"duplicate clip","ctrl+d"},{"redo","ctrl+shift+z"},
+        {"add keyframe","shift+alt+k"},{"previous keyframe","alt+j"},{"next keyframe","alt+l"},
+        {"captions line break","ctrl+enter"},{"preview forward","l"},{"preview reverse","j"},{"stop playback","k"}
     };
     public static Step Special(string line){
         string name=Regex.Replace(line,@"^capcut[ :]+","");
@@ -17,6 +22,9 @@ namespace Minnal {
             case "set in":name="mark in";break;
             case "set out":name="mark out";break;
             case "undo split":name="undo";break;
+            case "add title":name="add text";break;
+            case "crop":name="crop tool";break;
+            case "rotate":name="rotate 90";break;
             case "drag a to b":case "drag from a to b": return new Step{action="pins",text="drag"};
             case "click a":case "click b":return new Step{action="pins",text=name.Substring(6)};
             case "point to a":case "point to b":return new Step{action="pins",text=name.Substring(9),label="point"};
@@ -25,6 +33,9 @@ namespace Minnal {
         return new Step{action="edit",text=name,reason="CapCut  /  "+Edits[name].ToUpperInvariant()+"  ·  Check timeline focus and shortcut mapping."};
     }
     public static Step[] Read(string goal){
+        var normalized=goal.ToLowerInvariant().Trim().TrimEnd('.');
+        if(normalized=="capcut mark range a to b") goal="click a then mark in then click b then mark out";
+        if(normalized=="capcut isolate a to b") goal="click a then split clip then click b then split clip";
         string[] clauses=goal.StartsWith("type ",StringComparison.OrdinalIgnoreCase)?
             new[]{goal}:Regex.Split(goal.Trim(),@"\s+then\s+|\s*;\s+",RegexOptions.IgnoreCase);
         if(clauses.Length>16)throw new InvalidOperationException("Use up to 16 local steps at once.");
@@ -53,7 +64,7 @@ namespace Minnal {
     // No provider-supplied assurance can authorize an action on its own.
     public static bool Auto(Step s,bool local,bool verified,bool editor,string goal){
         if(s.Annotation || s.Finished)return false;
-        if(s.action=="edit")return editor && local && s.text!="undo";
+        if(s.action=="edit")return editor && local && new[]{"split","mark in","mark out","previous frame","next frame","forward 5 frames","back 5 frames","fit timeline","go to start","go to end","previous keyframe","next keyframe","stop playback"}.Contains(s.text);
         if(s.action=="key")return s.text!="enter" && s.text!="ctrl+a" && s.text!="ctrl+l";
         if(s.action=="move"||s.action=="scroll")return true;
         if(s.action=="type")return local && Step.Clean(s.text,500) && goal.Contains(s.text);
@@ -61,7 +72,7 @@ namespace Minnal {
     }
     public static string Context(bool editor,bool guide,string instructions,string previous){
         return (guide?"GUIDE mode. Give an answer, point, box or arrow, with a short explanatory note. ":"ACT mode. ")+
-          (editor?"CapCut Desktop selected. Check selected clip and playhead first. Timeline is usually below the player. Use action edit with text split, play/pause, mark in, mark out, previous frame or next frame only when focused on timeline. For text overlays find the Text panel, then an editable field. Pause for export, erasure or overwrite. ":"Never issue edit actions outside CapCut. ")+
+          (editor?"CapCut Desktop selected. Check selected clip and playhead first. Timeline is usually below the player. Use action edit with text from the available shortcuts only on an appropriately focused timeline: "+String.Join(", ",Edits.Keys)+". For text overlays find the Text panel, then an editable field. Pause for export, erasure or overwrite. ":"Never issue edit actions outside CapCut. ")+
           "\nUser preferences: "+Json.Quote(instructions??"")+"\nPrior conversation (context only): "+Json.Quote(previous??"");
     }
  }

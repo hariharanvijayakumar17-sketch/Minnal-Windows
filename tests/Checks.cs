@@ -1,5 +1,6 @@
 using System;
 using System.Net;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Drawing;
@@ -52,6 +53,10 @@ class Checks {
     Assert(Step.Ground(proposal,nearby)==proposal,"distant control rejected");
     nearby.x=230;nearby.label="B";
     Assert(Step.Ground(proposal,nearby)==proposal,"conflicting label rejected");
+    Assert(Recipe.Read("CapCut mark range A to B").Length==4,"range macro");
+    Assert(Recipe.Read("CapCut isolate A to B").Count(s=>s.action=="edit"&&s.text=="split")==2,"split at two pins");
+    Assert(Recipe.Edits["add text"]=="ctrl+t"&&Recipe.Edits["add keyframe"]=="shift+alt+k","timeline shortcuts");
+    Assert(!Recipe.Auto(Step.Local("duplicate clip"),true,true,true,"duplicate clip"),"duplicate always reviewed");
     var fake=new Fake();
     Assert(Step.Parse("{\"action\":\"drag\",\"x\":5,\"y\":9,\"x2\":600,\"y2\":890}").HasEnd,"drag endpoint");
     Invalid("{\"action\":\"drag\",\"x\":5,\"y\":9}","missing endpoint");

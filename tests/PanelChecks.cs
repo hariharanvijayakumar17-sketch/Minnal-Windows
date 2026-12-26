@@ -33,6 +33,8 @@ class PanelChecks {
         }
     }
     [STAThread] static int Main(string[] args){
+        // Practice relaunches the current executable. Mirror the app entry point inside this test host.
+        if(args.Length==1&&args[0]=="--practice"){MainPanel.Main(args);return 0;}
         if(args.Length!=1||args[0]!="--isolated-practice")return 2;
         try{Desktop.SetProcessDpiAwarenessContext(new IntPtr(-4));}catch{Desktop.SetProcessDPIAware();}
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
