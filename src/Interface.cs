@@ -43,7 +43,7 @@ namespace Minnal {
         return Put(new Label{Text=s,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft,ForeColor=bold?Ink:Muted,Font=new Font("Segoe UI",bold?10:9,bold?FontStyle.Bold:FontStyle.Regular)},x,y,w,h);
     }
     protected Button Btn(string title,int x,int y,int w,EventHandler action,bool primary=false) {
-        var b=Put(new Button{Text=title,FlatStyle=FlatStyle.Flat,BackColor=primary?Accent:Soft,ForeColor=primary?Color.White:Ink,Cursor=Cursors.Hand,Font=new Font("Segoe UI Semibold",10)},x,y,w,36);
+        var b=Put(new PanelButton{Text=title,FlatStyle=FlatStyle.Flat,BackColor=primary?Accent:Soft,ForeColor=primary?Color.White:Ink,Cursor=Cursors.Hand,Font=new Font("Segoe UI Semibold",10)},x,y,w,36);
         b.FlatAppearance.BorderSize=0;b.Click+=action;return b;
     }
     protected TextBox Field(string text,int y,bool password){

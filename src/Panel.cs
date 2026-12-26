@@ -59,7 +59,7 @@ namespace Minnal {
         var l=Caption(text,x,y,w,h,bold);l.BackColor=Color.Transparent;l.ForeColor=bold?Color.White:muted;l.AutoEllipsis=true;return l;
     }
     ComboBox SelectBox(string label,int x,int y,int width,params string[] items){
-        var box=Put(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,BackColor=PaintKit.Card,ForeColor=Color.White,AccessibleName=label},x,y,width,30);
+        var box=Put(new PanelSelect{DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,BackColor=PaintKit.Card,ForeColor=Color.White,AccessibleName=label},x,y,width,30);
         if(items.Length>0){box.Items.AddRange(items);box.SelectedIndex=0;}return box;
     }
     TextBox Readout(string label,int x,int y,int w,int h){

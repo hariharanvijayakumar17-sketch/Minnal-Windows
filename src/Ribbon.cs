@@ -37,7 +37,7 @@ namespace Minnal {
         PaintKit.Shape(this,30);
     }
     Button Make(string title,int x,int w,EventHandler handler){
-        var b=new Button{Text=title,FlatStyle=FlatStyle.Flat,BackColor=PaintKit.Soft,ForeColor=Color.White,Bounds=new Rectangle(x,10,w,41),Font=new Font("Segoe UI",9,FontStyle.Bold),Cursor=Cursors.Hand};
+        var b=new PanelButton{Text=title,FlatStyle=FlatStyle.Flat,BackColor=PaintKit.Soft,ForeColor=Color.White,Bounds=new Rectangle(x,10,w,41),Font=new Font("Segoe UI",9,FontStyle.Bold),Cursor=Cursors.Hand};
         b.FlatAppearance.BorderSize=0;b.Click+=handler;Controls.Add(b);PaintKit.Shape(b,20);return b;
     }
     public void Open(Rectangle area,int dock,string text,bool listening,string target){

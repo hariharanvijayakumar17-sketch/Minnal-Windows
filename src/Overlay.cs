@@ -60,7 +60,7 @@ namespace Minnal {
         PaintKit.Shape(this,24);Opacity=0.97;message.BackColor=Color.Transparent;
     }
     Button Chip(string label,int x,int w,Action action,Color bg,Color fg){
-        var b=new Button{Text=label,BackColor=bg,ForeColor=fg,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(x,8,w,34),Font=new Font("Segoe UI",9,FontStyle.Bold),Cursor=Cursors.Hand};
+        var b=new PanelButton{Text=label,BackColor=bg,ForeColor=fg,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(x,8,w,34),Font=new Font("Segoe UI",9,FontStyle.Bold),Cursor=Cursors.Hand};
         b.FlatAppearance.BorderSize=0;b.Click+=delegate{action();};Controls.Add(b);PaintKit.Shape(b,16);return b;
     }
     public void Display(string text,Rectangle screen,int dock,bool active,bool listening){
