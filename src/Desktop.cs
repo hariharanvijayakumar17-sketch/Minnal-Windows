@@ -93,7 +93,7 @@ namespace Minnal {
         else await Task.Delay(35,token);
         Check(t);
     }
-    static IntPtr Focus(Target t) {
+    internal static IntPtr Focus(Target t) {
         uint pid;var info=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
         return GetGUIThreadInfo(GetWindowThreadProcessId(t.Handle,out pid),ref info)?info.focus:IntPtr.Zero;
     }
@@ -182,6 +182,25 @@ namespace Minnal {
         string cls=(f.Current.ClassName??"").ToLowerInvariant();
         string name=(f.Current.Name??"").ToLowerInvariant();
         return cls.Contains("xterm")||cls.Contains("consolewindow")||name=="terminal"||name.StartsWith("terminal ")||name.StartsWith("terminal,");
+    }
+    [DllImport(U,CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,System.Text.StringBuilder name,int size);
+    [DllImport(U,EntryPoint="GetWindowLongW")]static extern int GetWindowLong(IntPtr h,int index);
+    [DllImport(U,CharSet=CharSet.Unicode)]static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,System.Text.StringBuilder l,uint flags,uint timeout,out IntPtr result);
+    internal static FieldEvidence NativeField(Target t){
+        if(t==null||!t.Same(Current()))return null;
+        var h=Focus(t);if(h==IntPtr.Zero||GetAncestor(h,2)!=t.Handle)return null;
+        uint pid;GetWindowThreadProcessId(h,out pid);
+        if(pid!=t.Pid||!IsWindowVisible(h))return null;
+        var cls=new System.Text.StringBuilder(128);GetClassName(h,cls,cls.Capacity);
+        var name=cls.ToString();
+        // Standard Edit or WinForms Edit only, never terminals or arbitrary controls.
+        if(!name.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!name.StartsWith("WindowsForms10.EDIT.",StringComparison.OrdinalIgnoreCase))return null;
+        int style=GetWindowLong(h,-16);
+        if((style&0x20)!=0||(style&0x800)!=0)return null; // ES_PASSWORD / ES_READONLY
+        var value=new System.Text.StringBuilder(4098);IntPtr result;
+        if(SendMessageTimeout(h,0x000D,(IntPtr)value.Capacity,value,2,200,out result)==IntPtr.Zero||result.ToInt64()>4096)return null;
+        if(Focus(t)!=h||!t.Same(Current()))return null;
+        return new FieldEvidence{Identity="native:"+t.Pid+":"+h,Value=value.ToString()};
     }
     public static bool EditableField(){
         var f=AutomationElement.FocusedElement;

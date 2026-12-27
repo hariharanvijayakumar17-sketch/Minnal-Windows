@@ -28,6 +28,8 @@ namespace Minnal {
  internal sealed class FieldEvidence {
     public string Identity,Value;
     public static FieldEvidence Read(Target target){
+        var native=Desktop.NativeField(target);
+        if(native!=null)return native;
         var f=AutomationElement.FocusedElement;
         if(f==null)return null;
         var c=f.Current;

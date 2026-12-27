@@ -25,7 +25,11 @@ class RealTasks {
         await Desktop.Activate(t,token);
         await Task.Delay(300,token);
         watch.Restart();
-        var before=await AccessibilityLane.Read(()=>FieldEvidence.Read(t),1200,token,(FieldEvidence)null);
+        FieldEvidence before=null;
+        for(int i=0;i<8&&before==null;i++){
+            before=await AccessibilityLane.Read(()=>FieldEvidence.Read(t),1200,token,(FieldEvidence)null);
+            if(before==null)await Task.Delay(100,token);
+        }
         Assert(before!=null,"real Notepad focused field accessible",watch);
         const string literal="Minnal Windows verification 123";
         watch.Restart();
