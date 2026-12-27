@@ -8,14 +8,14 @@ Unicode true
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Minnal.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Start Minnal"
-Name "Minnal 0.2.0"
-OutFile "..\Minnal-Setup-0.2.0.exe"
+Name "Minnal 0.3.0"
+OutFile "..\Minnal-Setup-0.3.0.exe"
 InstallDir "$LOCALAPPDATA\Programs\Minnal"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion 0.2.0.0
+VIProductVersion 0.3.0.0
 VIAddVersionKey "ProductName" "Minnal"
-VIAddVersionKey "FileVersion" "0.2.0.0"
+VIAddVersionKey "FileVersion" "0.3.0.0"
 VIAddVersionKey "FileDescription" "Minnal desktop assistant installer"
 VIAddVersionKey "LegalCopyright" "Minnal contributors"
 !insertmacro MUI_PAGE_WELCOME
@@ -44,7 +44,7 @@ Section "Install"
   CreateShortCut "$DESKTOP\Minnal.lnk" "$INSTDIR\Minnal.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Minnal"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Minnal.exe"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.2.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.3.0"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"

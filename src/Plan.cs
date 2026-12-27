@@ -44,7 +44,7 @@ namespace Minnal {
         var steps=clauses.Select(Step.Local).ToArray();
         if(steps.Any(a=>a==null))return null;
         if(steps.Any(a=>a.action=="switch")&&(steps.Length>1&&steps[steps.Length-1].action=="switch"||steps.Zip(steps.Skip(1),(a,b)=>a.action=="switch"&&b.action=="switch").Any(pair=>pair)))throw new InvalidOperationException("Follow each switch with a command for the new window.");
-        if(steps.Length>1 && steps.Any(a=>a.action=="open"))throw new InvalidOperationException("Open the app first, then select it as your target.");
+        if(steps.Take(steps.Length-1).Any(a=>a.action=="close"))throw new InvalidOperationException("Close an app as the final step of a local sequence.");
         return steps;
     }
     public static string Title(Step s) {
@@ -66,13 +66,14 @@ namespace Minnal {
     static readonly string[] SafeLabels={"file","edit","view","help","search","find","text","audio","transitions","effects","adjust","video","basic","media","captions","timeline","filters","stickers","animation","speed","transform","play","pause","library","font","color","format","home","insert","design","layout","review","tools","window","next frame","previous frame"};
     // No provider-supplied assurance can authorize an action on its own.
     public static bool Auto(Step s,bool local,bool verified,bool editor,string goal){
-        if(s.Annotation || s.Finished)return false;
-        if(s.action=="shortcut")return local && Apps.IsNavigation(s.text);
+        if(s.Annotation || s.Finished || TaskSafety.Risky(s,goal))return false;
+        if(s.action=="open"||s.action=="switch")return TaskSafety.CanTransition(s,goal);
+        if(s.action=="shortcut")return Apps.IsNavigation(s.text);
         if(s.action=="edit")return editor && local && new[]{"split","mark in","mark out","previous frame","next frame","forward 5 frames","back 5 frames","fit timeline","go to start","go to end","previous keyframe","next keyframe","stop playback"}.Contains(s.text);
         if(s.action=="key")return s.text!="enter" && s.text!="ctrl+a" && s.text!="ctrl+l";
         if(s.action=="move"||s.action=="scroll")return true;
-        if(s.action=="type")return local && Step.Clean(s.text,500) && goal.Contains(s.text);
-        return s.action=="click" && verified && SafeLabels.Contains((s.label??"").ToLowerInvariant().Trim());
+        if(s.action=="type")return TaskSafety.Literal(s,goal);
+        return s.action=="click" && verified && (SafeLabels.Contains((s.label??"").ToLowerInvariant().Trim()));
     }
     public static string Context(bool editor,bool guide,string instructions,string previous){
         return (guide?"GUIDE mode. Give an answer, point, box or arrow, with a short explanatory note. ":"ACT mode. ")+

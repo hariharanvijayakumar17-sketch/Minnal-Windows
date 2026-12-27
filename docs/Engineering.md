@@ -1,4 +1,4 @@
-# Minnal 0.2 · engineering notes
+# Minnal 0.3 · engineering notes
 
 ## Scope and reference behaviour
 
@@ -11,7 +11,7 @@ Minnal is an independent Windows implementation. It uses the public behaviour de
 | Pointer and notes | Click-through overlay animates to normalized coordinates, draws boxes, arrows and notes | Real clicks and drags temporarily use the Windows system pointer |
 | Voice | Windows desktop speech engine, wake phrase and optional spoken feedback | Recognition depends on local speech support. No continuous cloud audio or partial-speech execution |
 | Steering | F9 cancels work and reopens the instruction field. Mouse or keyboard activity interrupts guarded execution | A delivered event cannot be recalled |
-| App control | Selected window, local controls, keyboard and pointer events, cloud vision | Explicit retargeting across windows. Elevated and secure desktops are outside scope |
+| App control | Selected window, local controls, keyboard and pointer events, cloud vision | User-named app transitions, with approval before sharing a new window. Elevated and secure desktops are outside scope |
 | Planning | Bounded milestones, one visual step per inference, fresh observation after continuing, repeated-step detection | Local commands verify the target and send input. They do not establish semantic completion |
 | Autonomy | First-step approval, then limited local operations and matched navigation | Uncertain coordinates, drags, AI-generated typing, edits and consequential actions can require review |
 | Cost | Local commands first, one selected cloud provider, attempt counter, no automatic quota retries | Quotas and free-tier availability are provider decisions |
@@ -27,7 +27,7 @@ Minnal is an independent Windows implementation. It uses the public behaviour de
 
 ## App profiles and coding
 
-Default mappings follow the [VS Code reference](https://code.visualstudio.com/docs/reference/default-keybindings), [Chrome shortcuts](https://support.google.com/chrome/answer/157179?hl=en) and [Word shortcuts](https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2). The name of the foreground process is checked before sending a mapped chord. An explicit local switch must match one allowed window, resets screen sharing and pauses for review. The model can suggest a known shortcut within the selected app. It cannot send an arbitrary key chord, request a target switch, execute a draft or write a file on its own.
+Default mappings follow the [VS Code reference](https://code.visualstudio.com/docs/reference/default-keybindings), [Chrome shortcuts](https://support.google.com/chrome/answer/157179?hl=en) and [Word shortcuts](https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2). The name of the foreground process is checked before sending a mapped chord. An explicit local switch must match one allowed window, resets screen sharing and pauses for review. The model can suggest a known shortcut within the selected app and propose transitions to apps explicitly named in the current goal. It cannot send arbitrary key chords, execute a draft or write a file on its own. Opening resolves a unique Start menu shortcut or fixed system app. Closing sends the standard close message after review and checks window visibility.
 
 In the Windows checks, two local test pages and two source documents with unique names are opened in disposable profiles. The runner verifies that the active title changes to the expected document after navigation. [VS Code user data isolation](https://code.visualstudio.com/docs/configure/command-line) keeps tests separate from a developer profile. These tests do not cover every desktop program or customized key map.
 
@@ -42,3 +42,12 @@ To mark a section on a duplicate draft, pause playback and choose two visible po
 The [Windows workflow](https://github.com/hariharanvijayakumar17-sketch/Minnal-Windows/actions) compiles the app, exercises simulated provider responses and input guards, builds the NSIS installer, installs, launches and removes the app, and sends actual input in a controlled practice process. The panel test exercises task selection, review, Auto, guide and cancellation. It must run only on a disposable Windows test desktop. The process never requires cloud keys.
 
 Live Gemini and NVIDIA model quality, microphone recognition, CapCut version compatibility, multi-display edge cases, battery usage and comparative throughput need separate device measurements. For a repeatable evaluation, duplicate a draft, test ten known tasks from identical starting views and record correct first target, successful end state, cloud calls, corrections and wall time. Keep the original draft intact.
+
+
+## 0.3 autonomy implementation and remaining boundaries
+
+- The user can request installed application names, and match existing windows by process/profile/title. The planner can propose named transitions. The controller confirms a unique target and makes a new sharing decision before sending images from another window.
+- Compare a new view before input. When Auto with a cloud provider detects a stale image before input, or a repeated proposal, request a fresh step at most twice within the request budget. Do not replay an action already sent. Stop on focus changes, input interruption, quota errors, permission errors and unresolved dialogs.
+- After cloud input, compare a new frame with the old frame and pass an observation to the planner. This is evidence of screen change only. A semantic completion claim is still model-reported.
+- Fast mode reduces inter-action delay. No background polling or paid model calls at idle. Opted-in shared windows may include a bounded list of visible accessibility button, menu and tab names as grounding hints. No editable values or password fields are deliberately read. Provider requests remain discrete, not a live audio/video connection. This release does not claim Skydive performance or universal task success.
+- Known limits: Start menu shortcut names and process titles may differ. UWP activation and duplicate windows can require selection. The current capture is limited to a visible client area on one monitor. Closing and sensitive operations remain reviewed. Voice is Windows recognition, not streaming speech reasoning. Live provider performance, memory, battery and broad app compatibility still need real device tests.

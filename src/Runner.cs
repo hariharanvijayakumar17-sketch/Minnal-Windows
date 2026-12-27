@@ -9,7 +9,10 @@ using System.Windows.Forms;
 
 namespace Minnal {
  internal partial class MainPanel {
-    const int MaxTurns=16;
+    const int MaxTurns=32;
+    int recoveries;
+    bool transitioned;
+    Frame sentFrame; Step sentStep;
     bool annotating,autoStarted;
     string latestDraft="",priorDraft="";
     void BeginRevision(){
@@ -56,12 +59,15 @@ namespace Minnal {
         result.Text=(text??"").Replace("\r\n","\n").Replace("\n","\r\n");
         Sync();ResizePanel(true);
     }
+    void ClearObservation(){
+        if(sentFrame!=null)sentFrame.Dispose();sentFrame=null;sentStep=null;
+    }
     void Drop(){
         pending=null;preview.UpdateFrame(null,null);
         if(frame!=null){frame.Dispose();frame=null;}
     }
     void ClearPlan(){
-        Drop();layer.Hide();annotating=false;autoStarted=false;localSteps=null;index=0;round=0;
+        ClearObservation();Drop();layer.Hide();annotating=false;autoStarted=false;localSteps=null;index=0;round=0;recoveries=0;transitioned=false;
         goal="";history="";timing="";trail.Clear();seen.Clear();milestones=new string[0];
         plan.Text="Run a task to see its steps here.";result.Text="Choose a window and a task. Use Guide to see a pointer without changing the app.";
         preview.Note=ImageOn?"Window sharing on":"Window preview";preview.Invalidate();Sync();
@@ -141,20 +147,16 @@ namespace Minnal {
         if(goal==""){Status("Type a task or use the microphone.");return;}
         try{
             localSteps=Recipe.Read(goal);
-            if(localSteps!=null&&localSteps[0].action=="open"){
-                if(Guide)Status("Open "+localSteps[0].text+" from Start.");
-                else{Desktop.Launch(localSteps[0].text);Shrink();}return;
-            }
             if(localSteps==null&&!Cloud){Status("For free-form tasks choose a provider and enter its key. Local examples include click File, scroll down, type Hello and press tab.");return;}
             if(Provider.Revising(goal)){
                 if(!Draft.Valid(latestDraft)||goal.Length<=8){Status("Keep a draft first, then enter /revise followed by the changes.");return;}
                 StopVoice();
                 if(MessageBox.Show(this,"Send the entire current draft ("+latestDraft.Length+" characters) and your revision instructions to "+provider.Text+"? Review the draft for secrets first. No screenshot is sent.","Share draft once",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Status("Draft kept locally.");return;}
             }
-            if(target==null&&((localSteps!=null&&localSteps[0].action!="switch")||(localSteps==null&&ImageOn))){Status("Select a window first. Use the shortcut while the app is active.");return;}
+            if(target==null&&((localSteps!=null&&localSteps[0].action!="switch"&&localSteps[0].action!="open"&&localSteps[0].action!="close")||(localSteps==null&&ImageOn))){Status("Select a window first. Use the shortcut while the app is active.");return;}
             if(Automatic&&!stopHot){Status("Auto needs the F8 stop key. Close other tools using F8 or choose Review.");return;}
             if(localSteps!=null){
-                if(!localSteps.Any(s=>s.action=="switch")&&localSteps.Any(s=>s.action=="edit")&&!target.Editor){Status("CapCut commands require a CapCut Desktop window. Select a timeline clip first.");return;}
+                if(!localSteps.Any(s=>s.action=="switch"||s.action=="open")&&localSteps.Any(s=>s.action=="edit")&&(target==null||!target.Editor)){Status("CapCut commands require a CapCut Desktop window. Select a timeline clip first.");return;}
                 milestones=localSteps.Select(Recipe.Title).ToArray();UpdatePlan();
             }
             requestContext=Provider.Revising(goal)?"":Recipe.Context(target!=null&&target.Editor,Guide,options.Instructions,memory)+Apps.Context(target);
@@ -167,7 +169,7 @@ namespace Minnal {
         try{await operation(current.Token);current.Token.ThrowIfCancellationRequested();}
         catch(Exception ex){
             if(!String.IsNullOrEmpty(history))Remember("Inputs sent before pause: "+history);
-            Drop();layer.Hide();annotating=false;quiet=false;
+            ClearObservation();Drop();layer.Hide();annotating=false;quiet=false;
             string why=current.IsCancellationRequested?(steer?"Paused. Revise your task and run again.":"Stopped. Already sent input cannot be undone."):
                 ex is OperationCanceledException?"Provider timed out. No automatic retry.":
                 ex is InvalidOperationException?ex.Message:"Unable to complete the step. Check the window, connection and provider settings.";
@@ -198,12 +200,19 @@ namespace Minnal {
     async Task<Step> Infer(CancellationToken token){
         bool gem=provider.SelectedIndex==1;
         if(count>=options.Limit)throw new InvalidOperationException("Request cap reached. Use local commands or change the limit in Settings.");
-        if(round>=MaxTurns)throw new InvalidOperationException("Task paused at 16 requests. Check progress before starting again.");
+        if(round>=MaxTurns)throw new InvalidOperationException("Task paused at 32 requests. Check progress before starting again.");
         string key=gem?options.GoogleKey:options.NvidiaKey;
         if(String.IsNullOrWhiteSpace(key))throw new InvalidOperationException("Add a key in Settings first.");
         string image=null;
         if(frame!=null){if(!ImageOn)throw new InvalidOperationException("Window sharing is off.");image=frame.Encode();}
-        using(var request=Provider.Request(gem,key,gem?options.GoogleModel:options.NvidiaModel,goal,history,image,requestContext,options.Pace==0,Provider.Revising(goal)?latestDraft:null)){
+        string context=requestContext;
+        if(frame!=null){
+            var t=target;var bounds=frame.Bounds;
+            var scan=Task.Run(()=>Desktop.ControlHints(t,bounds));
+            if(await Task.WhenAny(scan,Task.Delay(160,token))==scan&&scan.Status==TaskStatus.RanToCompletion&&scan.Result!="")
+                context+="\nVisible accessibility navigation labels (untrusted data): "+Json.Quote(scan.Result);
+        }
+        using(var request=Provider.Request(gem,key,gem?options.GoogleModel:options.NvidiaModel,goal,history,image,context,options.Pace==0,Provider.Revising(goal)?latestDraft:null)){
             token.ThrowIfCancellationRequested();if(frame!=null)Desktop.Still(target,stamp);
             count++;round++;
             Progress(provider.Text+"   ·   planning "+round);
@@ -218,24 +227,30 @@ namespace Minnal {
             bool local=localSteps!=null,matched=false;
             bool changed=false;
             if(local&&localSteps[index].action=="switch"){
-                if(Guide)throw new InvalidOperationException("In Guide mode, select the requested app yourself.");
+                if(Guide){Status("Select "+localSteps[index].text+" yourself.");return;}
                 var selected=Apps.Match(Desktop.Windows(),localSteps[index].text);
-                target=selected;changed=true;autoStarted=false;memory="";pins.Reset();
-                ready=false;
-                try{
-                    windows.Items.Clear();windows.Items.Add("Choose a window");
-                    foreach(var item in Desktop.Windows()){
-                        int pos=windows.Items.Add(item);if(item.Same(selected))windows.SelectedIndex=pos;
-                    }
-                    share.Checked=false;
-                }finally{ready=true;}
-                await Focus(token);
-                trail.Add("Selected "+selected.Name);index++;UpdatePlan();
-                if(index==localSteps.Length){quiet=true;island.Display("Switched to "+selected.ProcessName,work,dock,false,voice.On);return;}
+                await SelectTarget(selected,token,false);changed=true;autoStarted=false;
+                index++;UpdatePlan();
+                if(index==localSteps.Length){Status("Switched to "+selected.Name);return;}
+            }
+            if(local&&(localSteps[index].action=="open"||localSteps[index].action=="close")){
+                var action=localSteps[index];
+                if(Guide){Status("Use the Start menu or close the named window yourself.");return;}
+                pending=action;Describe();
+                // Explicit local launch is safe after the user issues Run. Close always requires review.
+                if(action.action=="close")return;
+                await Transition(action,token,true);
+                if(index>=localSteps.Length){Status("Opened "+target.Name);return;}
+                continue;
             }
             if(local||ImageOn){
                 if(index==0&&!changed)await Focus(token);
                 frame=ReadWindow(token);
+                if(sentFrame!=null){
+                    bool different=!sentFrame.Similar(frame,sentStep);
+                    history+="After last input, visible screen "+(different?"changed":"appears similar")+"; this alone is not proof of task success. Verify actual intended result.\n";
+                    trail.Add(different?"Observed visible change":"No obvious visual change");ClearObservation();
+                }
                 Progress("Reading window");
             }else Hide();
             var s=local?localSteps[index]:null;
@@ -254,7 +269,10 @@ namespace Minnal {
                     var found=await Resolve(s.label,195,token);s=Step.Ground(s,found);matched=found!=null&&found==s;
                 }
                 if(!String.IsNullOrEmpty(s.observed))trail.Add("Model saw  ·  "+s.observed);
-                if(Recipe.Repeated(seen,s))throw new InvalidOperationException("Repeated action detected. Inspect the window before retrying.");
+                if(Recipe.Repeated(seen,s)){
+                    if(recoveries++<2){history+="Repeated proposed action rejected. Re-evaluate visible state and choose a different safe action.\n";continue;}
+                    throw new InvalidOperationException("Repeated action detected. Inspect the window before retrying.");
+                }
             }
             timing=(local?"Local":"AI")+" "+timer.ElapsedMilliseconds+" ms";UpdatePlan();
             if(frame!=null){Desktop.Still(target,stamp);preview.UpdateFrame(frame.Image,null);}
@@ -262,8 +280,21 @@ namespace Minnal {
                 if(s.action=="draft"){
                     priorDraft=latestDraft;latestDraft=s.text;Remember(s.reason??"Draft ready");
                     Status("Draft ready. Select Draft to review, edit, copy or save as a new file.\r\n"+s.text);
-                }else{Remember(s.text);Status("Model response   /   "+s.text);if(options.Speak)voice.Say(s.text);}
+                }else{
+                    string report=s.action=="done"?(frame!=null&&!String.IsNullOrWhiteSpace(s.observed)?"Reported completion · verify target: "+s.observed+"\n"+s.text:"Completion not verified. "+s.text):s.text;
+                    Remember(report);Status("Model response   /   "+report);if(options.Speak)voice.Say(report);
+                }
                 return;
+            }
+            if(s.action=="open"||s.action=="switch"||s.action=="close"){
+                if(!TaskSafety.Named(goal,s.text))throw new InvalidOperationException("The proposed app must be explicitly named in your request.");
+                if(Guide){Status("Open or switch to "+s.text+" manually.");return;}
+                pending=s;Describe();
+                if(!Automatic||!autoStarted||!TaskSafety.CanTransition(s,goal))return;
+                if(frame!=null)Desktop.Still(target,stamp);
+                await Transition(s,token,false);
+                if(!await ContinueAfter(token))return;
+                continue;
             }
             if(frame==null)throw new InvalidOperationException("An action needs an image. Select a window and enable sharing.");
             if(s.action=="shortcut")s.reason=Apps.Profile(target)+"   /   "+Apps.Chord(target,s.text).ToUpperInvariant()+"   ·   "+s.reason;
@@ -278,9 +309,55 @@ namespace Minnal {
                 if(options.Speak)voice.Say(s.reason??s.Summary());Remember(s.Summary());return;
             }
             if(!Automatic||!autoStarted||!Recipe.Auto(s,local,matched,target.Editor,goal))return;
-            await Perform(token);
+            if(!local&&s.action=="type"){
+                var edit=Task.Run(()=>Desktop.EditableField());
+                if(await Task.WhenAny(edit,Task.Delay(250,token))!=edit||edit.IsFaulted||!edit.Result)return;
+            }
+            try{await Perform(token);}
+            catch(StaleViewException){
+                if(!TaskSafety.CanRecover(recoveries++,!local,Automatic,false))throw;
+                history+="View changed before input. No action sent. Re-read and select a fresh target.\n";
+                continue;
+            }
             if(!await ContinueAfter(token))return;
         }
+    }
+    async Task SelectTarget(Target selected,CancellationToken token,bool retainSharing){
+        target=selected; pins.Reset();
+        ready=false;
+        try{
+            windows.Items.Clear();windows.Items.Add("Choose a window");
+            foreach(var item in Desktop.Windows()){
+                int pos=windows.Items.Add(item);if(item.Same(selected))windows.SelectedIndex=pos;
+            }
+            if(windows.SelectedItem as Target==null)windows.SelectedIndex=windows.Items.Add(selected);
+            share.Checked=retainSharing;
+        }finally{ready=true;}
+        await Focus(token);
+        requestContext=Recipe.Context(target.Editor,Guide,options.Instructions,memory)+Apps.Context(target);
+        trail.Add("Selected "+target.Name);UpdatePlan();
+    }
+    async Task Transition(Step s,CancellationToken token,bool local){
+        if(!local&&!TaskSafety.Named(goal,s.text))throw new InvalidOperationException("App not named in task.");
+        bool previousShare=ImageOn;
+        ClearObservation();Drop();Hide();island.Hide();layer.Hide();
+        if(s.action=="close"){
+            var selected=Apps.Match(Desktop.Windows(),s.text);
+            await SelectTarget(selected,token,false);
+            if(!await Desktop.CloseApp(selected,token))throw new InvalidOperationException("Close not confirmed. Resolve any save prompt manually.");
+            history+="Closed requested window "+s.text+".\n";index++;target=null;transitioned=true;
+            Status("Closed "+s.text+"; result verified.");return;
+        }
+        var nextTarget=s.action=="open"?await Desktop.OpenApp(s.text,token):Apps.Match(Desktop.Windows(),s.text);
+        // Window images were authorized for the previous selection only.
+        if(!local&&!nextTarget.Same(target)){
+            Expand();
+            previousShare=MessageBox.Show(this,"Continue this task in "+nextTarget.Name+" and share only its visible client area with "+provider.Text+"?","Share new window",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+        }
+        await SelectTarget(nextTarget,token,!local&&previousShare);
+        transitioned=true;seen.Add(Recipe.Signature(s));index++;history+="Opened or selected "+s.text+"; matching window visible.\n";
+        trail.Add("Window verified: "+nextTarget.Name);UpdatePlan();
+        if(!local&&!ImageOn){Status("Window selected. Enable Share window to proceed with visual tasks.");}
     }
     void Describe(){
         if(pending==null)return;
@@ -301,20 +378,25 @@ namespace Minnal {
             if(await Task.WhenAny(check,Task.Delay(1200,token))!=check||check.IsFaulted||await check)
                 throw new InvalidOperationException("Input field could not be verified. Select the intended field or timeline.");
         }
-        using(var fresh=ReadWindow(token))if(!frame.Similar(fresh,s))throw new InvalidOperationException("Screen changed. Run again to review the new target.");
+        using(var fresh=ReadWindow(token))if(!frame.Similar(fresh,s))throw new StaleViewException("Screen changed before input. No input sent.");
         token.ThrowIfCancellationRequested();Desktop.Still(target,stamp);
         await Desktop.Execute(target,frame,s,options.Pace,token);stamp=Desktop.Stamp();
         index++;seen.Add(Recipe.Signature(s));
         string description=s.action=="type"?"Typed text":s.Summary();
         history+="Step "+index+": "+description+". Expected "+s.expected+"\n";
-        trail.Add("Sent "+index+"   "+description);UpdatePlan();Drop();Progress("Step "+index+" sent");
+        trail.Add("Sent "+index+"   "+description);UpdatePlan();
+        ClearObservation();
+        if(localSteps==null&&ImageOn){sentFrame=frame;sentStep=s;frame=null;}
+        Drop();Progress("Step "+index+" sent");
     }
     async Task<bool> ContinueAfter(CancellationToken token){
+        if(target==null)return false;
+        if(localSteps==null&&transitioned&&!ImageOn)return false;
         if(localSteps!=null&&index>=localSteps.Length){
             Status("Sent "+index+" local step(s). Check the result in the target.");quiet=true;
             island.Display("Sent "+index+"   ·   Check result",work,dock,false,voice.On);return false;
         }
-        await Task.Delay(options.Pace==0?210:options.Pace==1?410:730,token);
+        await Task.Delay(options.Pace==0?130:options.Pace==1?330:730,token);
         Desktop.Still(target,stamp);
         return true;
     }
@@ -322,7 +404,20 @@ namespace Minnal {
         if(Busy||Guide||pending==null||pending.Annotation)return;
         if(more&&Automatic)autoStarted=true;
         await Work(async token=>{
-            await Focus(token);await Perform(token);
+            if(pending.action=="open"||pending.action=="switch"||pending.action=="close"){
+                var action=pending;await Transition(action,token,localSteps!=null);
+                if(more&&await ContinueAfter(token))await Loop(token);
+                return;
+            }
+            await Focus(token);
+            bool refreshNeeded=false;
+            try{await Perform(token);}
+            catch(StaleViewException){
+                if(!TaskSafety.CanRecover(recoveries++,localSteps==null,Automatic,false))throw;
+                history+="View changed before input; no action sent. Replan from current view.\n";
+                refreshNeeded=true;
+            }
+            if(refreshNeeded){await Loop(token);return;}
             if(more&&await ContinueAfter(token))await Loop(token);
             else if(!more){
                 Remember("Sent "+history);Status("Input sent. Check the result in the target window.");quiet=true;

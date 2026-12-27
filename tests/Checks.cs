@@ -41,7 +41,7 @@ class Checks {
     Invalid("{\"action\":\"key\",\"text\":\"alt+f4\"}","unsafe shortcut");
     Invalid("{\"action\":\"type\",\"text\":\"test\\nfoo\"}","multiline payload");
     Invalid("{\"action\":\"type\",\"text\":\"abc\\u202etest\"}","direction overrides");
-    Invalid("{\"action\":\"open\",\"text\":\"notepad\"}","model cannot launch");
+    Assert(Step.Parse("{\"action\":\"open\",\"text\":\"notepad\"}").action=="open","model can propose named launch");
     Invalid("Just run it","plain output");
     Invalid("[]","batch response");
     string click="{\"action\":\"click\",\"x\":235,\"y\":400,\"label\":\"A\"}";
@@ -75,7 +75,7 @@ class Checks {
     Assert(Recipe.Read("go to line 42").Select(x=>x.text).SequenceEqual(new[]{"go to line","42","enter"}),"line navigation plan");
     Assert(Recipe.Read("quick open main.py")[1].text=="main.py","quick open plan");
     Assert(Recipe.Read("switch to Chrome then next tab")[0].action=="switch","explicit local app switch");
-    Invalid("{\"action\":\"switch\",\"text\":\"Chrome\"}","AI cannot change target");
+    Assert(Step.Parse("{\"action\":\"switch\",\"text\":\"Chrome\"}").action=="switch","AI can propose cross-app navigation");
     Invalid("{\"action\":\"shortcut\",\"text\":\"run terminal\"}","unknown shortcuts rejected");
     Assert(Recipe.Read("/code new loop then type result")==null,"draft separate from local commands");
     Assert(Step.Parse("{\"action\":\"draft\",\"text\":\"def f():\\n    return 42\"}").Finished,"multiline code output");
@@ -98,7 +98,17 @@ class Checks {
     Assert(!Recipe.Auto(Step.Local("split clip"),false,true,true,"split clip"),"cloud edit review");
     Assert(!Recipe.Auto(new Step{action="click",label="Delete"},true,true,true,""),"no auto delete");
     Assert(!Recipe.Auto(new Step{action="click",label="File"},true,false,true,""),"unmatched label review");
-    Assert(!Recipe.Auto(new Step{action="type",text="insert"},false,false,true,"insert"),"cloud typing review");
+    Assert(Recipe.Auto(new Step{action="type",text="insert"},false,false,true,"insert"),"literal cloud typing eligible with editable-field check");
+    Assert(!Recipe.Auto(new Step{action="type",text="invented"},false,false,true,"insert"),"invented text needs review");
+    Assert(Recipe.Auto(new Step{action="shortcut",text="next tab"},false,false,false,"read the next tab"),"known cloud navigation eligible");
+    Assert(!Recipe.Auto(new Step{action="open",text="Chrome"},false,false,false,"open Word"),"unrequested app transition denied");
+    Assert(Recipe.Auto(new Step{action="open",text="Chrome"},false,false,false,"open Chrome"),"named app transition eligible");
+    Assert(!Recipe.Auto(new Step{action="close",text="Chrome"},true,false,false,"close Chrome"),"close reviewed");
+    Assert(!Recipe.Auto(new Step{action="click",label="File"},false,true,false,"delete all files"),"risky goal blocks automatic navigation");
+    Invalid("{\"action\":\"open\",\"text\":\"C:\\\\Windows\\\\cmd.exe\"}","path launch rejected");
+    Invalid("{\"action\":\"open\",\"text\":\"Windows Terminal\"}","terminal launch rejected");
+    Assert(Recipe.Read("open Notepad then type hello").Length==2,"cross-app local launch plan");
+    Assert(TaskSafety.CanRecover(0,true,true,false)&&!TaskSafety.CanRecover(2,true,true,false)&&!TaskSafety.CanRecover(0,true,true,true),"recovery bounded and never replays delivered input");
     Assert(!Recipe.Auto(new Step{action="key",text="enter"},true,true,false,""),"enter review");
     Assert(Recipe.Auto(new Step{action="click",label="File"},true,true,true,""),"matched navigation");
     Assert(Recipe.Repeated(new System.Collections.Generic.List<string>{Recipe.Signature(proposal)},proposal),"loop detection");

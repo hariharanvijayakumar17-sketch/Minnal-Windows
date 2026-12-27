@@ -10,8 +10,8 @@ using System.Reflection;
 
 [assembly:AssemblyTitle("Minnal")]
 [assembly:AssemblyProduct("Minnal for Windows")]
-[assembly:AssemblyVersion("0.2.0.0")]
-[assembly:AssemblyFileVersion("0.2.0.0")]
+[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyFileVersion("0.3.0.0")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace Minnal {
  internal partial class MainPanel:Surface {
@@ -136,7 +136,7 @@ namespace Minnal {
         };
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
             if(Busy){closing=true;Cancel();e.Cancel=true;return;}
-            closing=true;ready=false;voice.Dispose();Drop();layer.Dispose();island.Dispose();ribbon.Dispose();help.Dispose();
+            closing=true;ready=false;voice.Dispose();ClearObservation();Drop();layer.Dispose();island.Dispose();ribbon.Dispose();help.Dispose();
             for(int i=1;i<=5;i++)Desktop.UnregisterHotKey(Handle,i);
         };
         using(var g=CreateGraphics())scale=Math.Max(0.8f,Math.Min(g.DpiX/96f,Math.Min((work.Height-22)/574f,(work.Width-12)/720f)));

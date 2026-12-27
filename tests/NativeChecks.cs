@@ -54,6 +54,10 @@ class NativeChecks {
                             var end=await Task.Run(()=>Desktop.Resolve(t,frame.Bounds,"Mint square"));
                             Verify(end!=null&&end.x>550,"actual mouse drag");
                         }
+                        var chosen=Apps.Match(Desktop.Windows(),t.Name);
+                        Verify(chosen.Same(t),"unique open-window resolution");
+                        Verify(await Task.Run(()=>Desktop.EditableField())||!await Task.Run(()=>Desktop.BlockedField(false)),"focus guard remains available");
+                        Verify(await Desktop.CloseApp(t,token),"reviewed graceful close verified");
                         code=0;
                     }finally{if(!app.HasExited)app.CloseMainWindow();}
                 }

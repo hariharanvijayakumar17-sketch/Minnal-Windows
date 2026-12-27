@@ -4,7 +4,7 @@
 
 [Engineering notes and sources](docs/Engineering.md) · [Releases](https://github.com/hariharanvijayakumar17-sketch/Minnal-Windows/releases) · [Windows checks](https://github.com/hariharanvijayakumar17-sketch/Minnal-Windows/actions)
 
-**0.2 preview** for Windows 10/11 with .NET Framework 4.8. This independent project uses Windows input APIs, optional models and an original interface. It does not connect to a ChatGPT account or require a model running on your PC.
+**0.3 preview** for Windows 10/11 with .NET Framework 4.8. This independent project uses Windows input APIs, optional models and an original interface. It does not connect to a ChatGPT account or require a model running on your PC.
 
 ## First five minutes
 
@@ -36,7 +36,7 @@ Open **Tools** to see shortcuts for VS Code, browsers, Word, Excel, PowerPoint, 
 
 To revise existing code, choose **Tools → Open draft editor**, paste the code, choose **Revise with AI** and describe your change. Pick Gemini or NVIDIA, then press Run. Confirm only after reviewing the full draft for secrets. This sends a text-only request. **Tools → Swap with previous draft** lets you compare the last two versions. **New task** clears both. You can use the editor, copy text and save locally without connecting a model.
 
-Local commands do not need an API key. A local **switch to** must name exactly one window and turns off cloud sharing. The AI cannot switch windows on its own. Use **Draft** to review, edit or copy generated content. **Save new file** writes UTF-8 without replacing an existing file. Drafts are not executed. Never paste secrets or share private code without permission. MINNAL cannot silently inspect a repository or run a terminal session.
+Local commands do not need an API key. Use **open Notepad**, **open Google Chrome** (exact installed Start menu name), **switch to Chrome**, or **close Notepad**. Opening and switching resolve one matching window or installed shortcut. Closing always requires review and respects native save dialogs. A model may propose a named app transition only when the app is explicitly named in your instruction. Sharing a new window requires approval. Local switching turns off cloud sharing. Use **Draft** to review, edit or copy generated content. **Save new file** writes UTF-8 without replacing an existing file. Drafts are not executed. Never paste secrets or share private code without permission. MINNAL cannot silently inspect a repository or run a terminal session.
 
 ## CapCut Desktop
 
@@ -55,15 +55,15 @@ Choose **Settings → Action speed → Fast** for shorter animations, typing in 
 - [Google AI Studio](https://aistudio.google.com/apikey) · gemini-3.5-flash-lite. [Pricing and free-tier data use](https://ai.google.dev/gemini-api/docs/pricing).
 - [NVIDIA](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b) · nvidia/nemotron-3.5-super-vl-120b-a12b. [Development and testing terms](https://docs.api.nvidia.com/nim/docs/product).
 
-Use an unbilled project for zero spend. Quotas, latency and access depend on the provider. The local cap counts attempts per launch. Failed calls count and no quota errors are automatically retried. There is a separate limit of 16 model calls per task. **New task** clears the current conversation, pins and sharing. Stop ends pending work but cannot undo input already sent.
+Use an unbilled project for zero spend. Quotas, latency and access depend on the provider. The local cap counts attempts per launch. Failed calls count and no quota errors are automatically retried. There is a separate limit of 32 model calls per task. **New task** clears the current conversation, pins and sharing. Stop ends pending work but cannot undo input already sent.
 
 **Mic** uses the installed Windows desktop speech recognizer. Accept the prompt only when you intend to listen. Say “Minnal, scroll down” or “stop”. Click Mute to end listening. Recognition depends on installed languages and audio devices. For dictation, click the command box and use Win + H. You can type Tamil, Tanglish or English with the AI providers. Optional spoken replies use a Windows voice.
 
 ## Safety and privacy
 
-- Local commands include open notepad, open calculator, open explorer, click File, point to File, press tab, type Hello, scroll down, drag A to B. Exact launch commands open the application immediately outside Guide. Other inputs have a review stage. Simple command sequences use “then”. Text after “type” is literal.
+- Local commands include opening installed applications by exact Start menu name, closing one matching window after review, click File, point to File, press tab, type Hello, scroll down, drag A to B. Exact launch commands open or select the installed application outside Guide. Other inputs have a review stage. Simple command sequences use “then”. Text after “type” is literal.
 - Cloud mode shares the prompt, preferences, recent task context and, if enabled, a visible client-area image. Follow-up steps may expose newly opened content. Window coverage checks are sampled. Keep private screens and notifications away. Screenshot and plan data remain in memory locally. Remember settings protects saved keys using Windows DPAPI for the current account. Uncheck Remember and apply to remove saved settings.
-- Check every proposed action. Auto only performs a limited set of input types and known labels after initial approval. Confirm clicks that cannot be matched, drags and AI-generated typing manually. Avoid sensitive tasks, elevated apps, terminals, financial information and credentials. F8 can stop a sequence but cannot reverse changes. No input guard is foolproof.
+- Check every proposed action. Auto performs eligible inputs and named app transitions after initial approval. It can replan up to twice after a stale view before input or a repeated proposal. It never automatically replays a delivered input. Literal user-provided text can be typed automatically into a verified editable control. Risky actions remain reviewed. Confirm clicks that cannot be matched, drags and AI-generated typing manually. Avoid sensitive tasks, elevated apps, terminals, financial information and credentials. F8 can stop a sequence but cannot reverse changes. No input guard is foolproof.
 
 ## Build
 

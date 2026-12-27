@@ -26,7 +26,7 @@ jobs:
       - name: Install, launch and uninstall
         shell: pwsh
         run: |
-          $setup = Start-Process .\Minnal-Setup-0.2.0.exe -ArgumentList '/S' -Wait -PassThru
+          $setup = Start-Process .\Minnal-Setup-0.3.0.exe -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed $($setup.ExitCode)" }
           $folder = Join-Path $env:LOCALAPPDATA 'Programs\Minnal'
           $app = Start-Process "$folder\Minnal.exe" -PassThru
@@ -85,5 +85,5 @@ jobs:
           name: Minnal-Windows
           path: |
             Minnal.exe
-            Minnal-Setup-0.2.0.exe
+            Minnal-Setup-0.3.0.exe
           if-no-files-found: error

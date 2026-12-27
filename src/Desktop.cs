@@ -52,6 +52,7 @@ namespace Minnal {
     [DllImport(U)]static extern IntPtr WindowFromPoint(Point p);
     [DllImport(U)]static extern IntPtr GetAncestor(IntPtr h,int type);
     [DllImport(U)]static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport(U)]static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
     [DllImport(U)]static extern IntPtr GetForegroundWindow();
     [DllImport(U)]static extern short GetAsyncKeyState(int vk);
     [DllImport(U)]static extern uint SendInput(uint count,Input[] values,int size);
@@ -145,12 +146,36 @@ namespace Minnal {
         }
         return found;
     }
+    public static string ControlHints(Target t,Rectangle area){
+        // No editable content, passwords, document text or hidden controls. This only runs for a shared window.
+        var root=AutomationElement.FromHandle(t.Handle);
+        var filter=new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem),
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ToolBar));
+        var labels=new List<string>();
+        foreach(AutomationElement el in root.FindAll(TreeScope.Descendants,filter)){
+            var c=el.Current;
+            if(c.IsPassword||c.IsOffscreen||!c.IsEnabled||!Step.Clean(c.Name,64))continue;
+            var b=c.BoundingRectangle;if(b.IsEmpty)continue;
+            var center=new Point((int)(b.Left+b.Width/2),(int)(b.Top+b.Height/2));
+            if(!area.Contains(center))continue;
+            labels.Add(c.Name+" ["+(int)Math.Round((center.X-area.X)*1000.0/(area.Width-1))+","+(int)Math.Round((center.Y-area.Y)*1000.0/(area.Height-1))+"]");
+            if(labels.Count>=40)break;
+        }
+        return String.Join(" | ",labels.Distinct());
+    }
     public static bool BlockedField(bool editing){
         var f=AutomationElement.FocusedElement;
         if(f==null||f.Current.IsPassword||(editing&&f.Current.ControlType==ControlType.Edit))return true;
         string cls=(f.Current.ClassName??"").ToLowerInvariant();
         string name=(f.Current.Name??"").ToLowerInvariant();
         return cls.Contains("xterm")||cls.Contains("consolewindow")||name=="terminal"||name.StartsWith("terminal ")||name.StartsWith("terminal,");
+    }
+    public static bool EditableField(){
+        var f=AutomationElement.FocusedElement;
+        if(f==null||f.Current.IsPassword||!f.Current.IsEnabled)return false;
+        object value;return f.TryGetCurrentPattern(ValuePattern.Pattern,out value)&&!((ValuePattern)value).Current.IsReadOnly;
     }
     static Input KeyEvent(ushort vk,ushort scan,uint flags){
         // Some editors dispatch shortcuts by their physical key. Leave Unicode packets unchanged.
@@ -254,8 +279,84 @@ namespace Minnal {
         }
         throw new InvalidOperationException("Practice window not ready.");
     }
+    static string Normal(string s){return s.Trim().ToLowerInvariant();}
+    static IEnumerable<string> Shortcuts(string root){
+        if(!Directory.Exists(root))yield break;
+        var dirs=new Queue<string>();dirs.Enqueue(root);
+        while(dirs.Count>0){
+            var d=dirs.Dequeue();string[] files,children;
+            try{files=Directory.GetFiles(d,"*.lnk");children=Directory.GetDirectories(d);}catch{continue;}
+            foreach(var f in files)yield return f;
+            foreach(var c in children)try{if((File.GetAttributes(c)&FileAttributes.ReparsePoint)==0)dirs.Enqueue(c);}catch{}
+        }
+    }
+    static bool SafeShortcut(string path){
+        // Start menu entries can launch scripts or commands. Require a normal installed executable and no command-line arguments.
+        object shell=null,link=null;
+        try{
+            var type=Type.GetTypeFromProgID("WScript.Shell");if(type==null)return false;
+            shell=Activator.CreateInstance(type);
+            link=type.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,shell,new object[]{path});
+            var t=link.GetType();
+            string exe=(string)t.InvokeMember("TargetPath",System.Reflection.BindingFlags.GetProperty,null,link,null);
+            string args=(string)t.InvokeMember("Arguments",System.Reflection.BindingFlags.GetProperty,null,link,null);
+            return String.IsNullOrWhiteSpace(args)&&Path.IsPathRooted(exe)&&File.Exists(exe)&&
+              String.Equals(Path.GetExtension(exe),".exe",StringComparison.OrdinalIgnoreCase)&&
+              TaskSafety.AppName(Path.GetFileNameWithoutExtension(exe))&&
+              !new[]{"rundll32","mshta","wscript","cscript","msiexec","regsvr32","control","explorer","runas","wmic","bash","wsl","python","node","java","sh","schtasks","mmc"}.Contains(Path.GetFileNameWithoutExtension(exe).ToLowerInvariant());
+        }catch{return false;}
+        finally{if(link!=null&&Marshal.IsComObject(link))Marshal.FinalReleaseComObject(link);if(shell!=null&&Marshal.IsComObject(shell))Marshal.FinalReleaseComObject(shell);}
+    }
+    public static async Task<Target> OpenApp(string name,CancellationToken token){
+        if(!TaskSafety.AppName(name))throw new InvalidOperationException("Use an installed application name, not a command or path.");
+        var wanted=Normal(name);var all=Windows();
+        var matches=all.Where(t=>String.Equals(t.ProcessName,name,StringComparison.OrdinalIgnoreCase)||String.Equals(Apps.Profile(t),name,StringComparison.OrdinalIgnoreCase)).ToList();
+        if(matches.Count==1)return matches[0];
+        if(matches.Count>1)throw new InvalidOperationException("Several windows match. Use switch to and the window title.");
+        // Built-in tools use fixed paths. Other apps must match a unique Start menu shortcut.
+        string path=null;
+        if(wanted=="notepad"||wanted=="calculator")path=Path.Combine(Environment.SystemDirectory,wanted=="notepad"?"notepad.exe":"calc.exe");
+        else if(wanted=="explorer"||wanted=="file explorer")path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+        else{
+            var found=new[]{Environment.GetFolderPath(Environment.SpecialFolder.Programs),Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms)}
+                .SelectMany(Shortcuts).Where(f=>String.Equals(Path.GetFileNameWithoutExtension(f),name,StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if(found.Length!=1)throw new InvalidOperationException("No unique Start menu match for "+name+". Use its exact installed shortcut name.");
+            if(!SafeShortcut(found[0]))throw new InvalidOperationException("Shortcut requires arguments or a non-app target. Open it yourself and select its window.");
+            path=found[0];
+        }
+        token.ThrowIfCancellationRequested();
+        var known=all.Select(t=>t.Handle).ToList();
+        using(var started=Process.Start(new ProcessStartInfo(path){UseShellExecute=true})){
+            for(int i=0;i<50;i++){
+                await Task.Delay(180,token);
+                var active=Current();
+                if(active!=null&&!known.Contains(active.Handle)&&
+                    (String.Equals(active.ProcessName,name,StringComparison.OrdinalIgnoreCase)||
+                     String.Equals(Apps.Profile(active),name,StringComparison.OrdinalIgnoreCase)||
+                     active.Name.IndexOf(name,StringComparison.OrdinalIgnoreCase)>=0||
+                     (wanted=="calculator"&&active.Name.IndexOf("Calculator",StringComparison.OrdinalIgnoreCase)>=0)||
+                     (wanted.Contains("explorer")&&active.ProcessName=="explorer")))return active;
+                if(started!=null){
+                    try{started.Refresh();var t=Identify(started.MainWindowHandle);
+                        if(t!=null&&!known.Contains(t.Handle)&&t.Pid==started.Id)return t;}catch{}
+                }
+            }
+        }
+        throw new InvalidOperationException("Launch requested. No verified matching window appeared. Select the app manually.");
+    }
+    public static async Task<bool> CloseApp(Target t,CancellationToken token){
+        Check(t);token.ThrowIfCancellationRequested();
+        if(!PostMessage(t.Handle,0x0010,IntPtr.Zero,IntPtr.Zero))throw new InvalidOperationException("Windows refused to close the app.");
+        for(int i=0;i<25;i++){
+            await Task.Delay(100,token);
+            if(!IsWindowVisible(t.Handle))return true;
+            if(GetForegroundWindow()!=t.Handle)return false;
+        }
+        return !IsWindowVisible(t.Handle);
+    }
     public static void Launch(string name) {
         string path=name=="calculator"?"calc.exe":name=="notepad"?"notepad.exe":null;
+        if(path==null&&name!="explorer"&&name!="file explorer")throw new InvalidOperationException("Choose an installed application.");
         Process.Start(path==null?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"):Path.Combine(Environment.SystemDirectory,path));
     }
  }
