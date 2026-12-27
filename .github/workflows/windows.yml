@@ -26,7 +26,7 @@ jobs:
       - name: Install, launch and uninstall
         shell: pwsh
         run: |
-          $setup = Start-Process .\Minnal-Setup-0.3.0.exe -ArgumentList '/S' -Wait -PassThru
+          $setup = Start-Process .\Minnal-Setup-0.4.0.exe -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed $($setup.ExitCode)" }
           $folder = Join-Path $env:LOCALAPPDATA 'Programs\Minnal'
           $app = Start-Process "$folder\Minnal.exe" -PassThru
@@ -43,6 +43,9 @@ jobs:
       - name: Verify Windows UI Automation and real input in the private practice window
         shell: cmd
         run: NativeChecks.exe --isolated-practice
+      - name: Verify actual Notepad text readback and measure elapsed time
+        shell: cmd
+        run: RealTasks.exe --disposable-windows-ci
       - name: Verify UI, end-to-end Auto, Guide, interruption and settings
         shell: cmd
         run: PanelChecks.exe --isolated-practice
@@ -85,5 +88,5 @@ jobs:
           name: Minnal-Windows
           path: |
             Minnal.exe
-            Minnal-Setup-0.3.0.exe
+            Minnal-Setup-0.4.0.exe
           if-no-files-found: error

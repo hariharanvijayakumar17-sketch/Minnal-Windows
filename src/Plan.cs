@@ -34,7 +34,7 @@ namespace Minnal {
     }
     public static Step[] Read(string goal){
         if(goal.StartsWith("/",StringComparison.Ordinal))return null;
-        goal=Apps.Expand(goal);
+        goal=Apps.Expand(Execution.Normalize(goal));
         var normalized=goal.ToLowerInvariant().Trim().TrimEnd('.');
         if(normalized=="capcut mark range a to b") goal="click a then mark in then click b then mark out";
         if(normalized=="capcut isolate a to b") goal="click a then split clip then click b then split clip";
@@ -49,6 +49,7 @@ namespace Minnal {
     }
     public static string Title(Step s) {
         if(s.action=="find")return s.text+" "+s.label;
+        if(s.action=="verify")return "Verify visible text: "+s.text;
         if(s.action=="type")return "Type into the focused field";
         if(s.action=="pins")return s.text=="drag"?"Drag A to B":"Use point "+s.text;
         return s.Summary().Trim();
@@ -73,7 +74,7 @@ namespace Minnal {
         if(s.action=="key")return s.text!="enter" && s.text!="ctrl+a" && s.text!="ctrl+l";
         if(s.action=="move"||s.action=="scroll")return true;
         if(s.action=="type")return TaskSafety.Literal(s,goal);
-        return s.action=="click" && verified && (SafeLabels.Contains((s.label??"").ToLowerInvariant().Trim()));
+        return s.action=="click" && verified && (SafeLabels.Contains((s.label??"").ToLowerInvariant().Trim())||Execution.ExplicitClick(s,goal));
     }
     public static string Context(bool editor,bool guide,string instructions,string previous){
         return (guide?"GUIDE mode. Give an answer, point, box or arrow, with a short explanatory note. ":"ACT mode. ")+

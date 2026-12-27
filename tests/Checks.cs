@@ -29,6 +29,27 @@ class Checks {
  }
  static void Main(){
     Assert(Step.Local("Open Notepad").action=="open","local launch");
+    Assert(Step.Local("Notepad open pannu").text=="Notepad","Tanglish launch");
+    Assert(Step.Local("திற Notepad").action=="open","Tamil launch");
+    Assert(Step.Local("type Notepad open pannu").text=="Notepad open pannu","literal content is not translated");
+    Assert(Step.Local("open create a file")==null,"compound launch falls back to planner");
+    Assert(Step.Local("verify text Ready").action=="verify","local independent verification command");
+    Assert(Step.Parse("{\"action\":\"find\",\"label\":\"Start\",\"text\":\"click\"}").action=="find","model semantic control action");
+    Invalid("{\"action\":\"find\",\"label\":\"Start\",\"text\":\"execute\"}","invalid semantic action denied");
+    Assert(Step.Parse("{\"action\":\"verify\",\"text\":\"Ready\"}").action=="verify","model observation action");
+    var evidenceBefore=new FieldEvidence{Identity="1",Value="Hello World"};
+    Assert(FieldEvidence.Inserted(evidenceBefore,new FieldEvidence{Identity="1",Value="Hello Minnal World"},"Minnal "),"verify inserted literal within text");
+    Assert(FieldEvidence.Inserted(evidenceBefore,new FieldEvidence{Identity="1",Value="Hello Minnal"},"Minnal"),"verify replaced selection");
+    Assert(!FieldEvidence.Inserted(evidenceBefore,new FieldEvidence{Identity="1",Value="Hello World"},"World"),"unchanged value not success");
+    Assert(!FieldEvidence.Inserted(evidenceBefore,new FieldEvidence{Identity="2",Value="Hello Minnal"},"Minnal"),"wrong focused field not success");
+    Assert(!FieldEvidence.Inserted(evidenceBefore,new FieldEvidence{Identity="1",Value="Different Minnal"},"Minnal"),"unrelated edit not success");
+    Assert(Recipe.Auto(new Step{action="click",label="Start"},true,true,false,"click Start then type Hello"),"exact explicit safe click");
+    Assert(!Recipe.Auto(new Step{action="click",label="Delete"},true,true,false,"click Delete"),"dangerous explicit click still reviewed");
+    var laneStarted=new ManualResetEventSlim(false);var release=new ManualResetEventSlim(false);
+    var first=AccessibilityLane.Read(()=>{laneStarted.Set();release.Wait();return 1;},100,CancellationToken.None,-1);
+    Assert(laneStarted.Wait(1000)&&first.Result==-1,"hung accessibility read bounded");
+    try{Assert(AccessibilityLane.Read(()=>2,100,CancellationToken.None,-1).Result==-1,"hung accessibility read cannot spawn other workers");}finally{release.Set();}
+
     Assert(Step.Local("open cmd")==null,"no arbitrary executable");
     Assert(Step.Local("press win+r")==null,"no Run shortcut");
     Assert(Step.Local("type வணக்கம்").text=="வணக்கம்","Tamil literal");

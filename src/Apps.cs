@@ -61,7 +61,7 @@ namespace Minnal {
     public static Target Match(IEnumerable<Target> all,string name){
         var items=all.Where(t=>t!=null&&t.Name!=null).ToList();
         var selected=items.Where(t=>String.Equals(t.ProcessName,name,StringComparison.OrdinalIgnoreCase)||
-            String.Equals(Profile(t),name,StringComparison.OrdinalIgnoreCase)).ToList();
+            (Profile(t)!="Desktop"&&String.Equals(Profile(t),name,StringComparison.OrdinalIgnoreCase))).ToList();
         if(selected.Count==0)selected=items.Where(t=>t.Name.IndexOf(name,StringComparison.OrdinalIgnoreCase)>=0).ToList();
         if(selected.Count!=1)throw new InvalidOperationException("Choose a unique open window for “"+name+"”. Use more of its title.");
         return selected[0];

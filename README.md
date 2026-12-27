@@ -65,6 +65,12 @@ Use an unbilled project for zero spend. Quotas, latency and access depend on the
 - Cloud mode shares the prompt, preferences, recent task context and, if enabled, a visible client-area image. Follow-up steps may expose newly opened content. Window coverage checks are sampled. Keep private screens and notifications away. Screenshot and plan data remain in memory locally. Remember settings protects saved keys using Windows DPAPI for the current account. Uncheck Remember and apply to remove saved settings.
 - Check every proposed action. Auto performs eligible inputs and named app transitions after initial approval. It can replan up to twice after a stale view before input or a repeated proposal. It never automatically replays a delivered input. Literal user-provided text can be typed automatically into a verified editable control. Risky actions remain reviewed. Confirm clicks that cannot be matched, drags and AI-generated typing manually. Avoid sensitive tasks, elevated apps, terminals, financial information and credentials. F8 can stop a sequence but cannot reverse changes. No input guard is foolproof.
 
+## Independent result verification (0.4)
+
+Try `click Start then type Hello Minnal then verify text Typed 12 characters` in Practice. Accessibility-visible labels are checked locally and literal text input is read back when the focused field supports it. A failed verification stops the local task. The result distinguishes input delivered from independently verified input. Try `Notepad open pannu` or `திற Notepad` without API access. These are limited explicit language patterns, not an offline natural-language model.
+
+See [execution design, evidence and limitations](docs/Execution-v04.md).
+
 ## Build
 
 From a Windows command prompt with .NET Framework 4.8 and desktop reference assemblies, run **build.cmd**. Run **Benchmark.cmd** for local synthetic image comparison and request preparation times. For a setup executable, compile **packaging/Minnal.nsi** with NSIS 3. The [engineering notes](docs/Engineering.md) describe the design, known limitations, and CapCut references. The Windows CI workflow tests setup, launch and uninstall on a disposable runner, then exercises input on a dedicated practice window. Never run those native checks during other desktop work.

@@ -63,6 +63,13 @@ class PanelChecks {
                     Press("next");
                     await Until(()=>Get<Button>("run").Enabled);
                     Pass(await Has(target,"Typed 12 characters"),"end-to-end Auto click and type");
+                    Pass(Get<int>("verifiedInputs")==1,"end-to-end independent typed text readback");
+                    Call("Expand");input.Text="verify text Typed 12 characters";Press("run");
+                    await Until(()=>Get<Button>("run").Enabled);
+                    Pass(Result().Contains("Exact visible label verified"),"end-to-end explicit verification");
+                    Call("Expand");input.Text="verify text Impossible value never shown";Press("run");
+                    await Until(()=>Get<Button>("run").Enabled);
+                    Pass(Result().Contains("Verification failed"),"end-to-end failed verification not reported as success");
                     Call("Expand");mode.SelectedIndex=0;input.Text="point to Start";Press("run");
                     await Until(()=>Get<Button>("run").Enabled);
                     Pass(Get<GuideLayer>("layer").Visible&&!Get<Button>("apply").Enabled,"on-screen guide without input");

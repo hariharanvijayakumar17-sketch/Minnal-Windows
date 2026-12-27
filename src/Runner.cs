@@ -10,7 +10,9 @@ using System.Windows.Forms;
 namespace Minnal {
  internal partial class MainPanel {
     const int MaxTurns=32;
-    int recoveries;
+    int recoveries,verifiedInputs,unverifiedInputs;
+    bool semanticVerified;
+    bool pendingMatched;
     bool transitioned;
     Frame sentFrame; Step sentStep;
     bool annotating,autoStarted;
@@ -63,11 +65,11 @@ namespace Minnal {
         if(sentFrame!=null)sentFrame.Dispose();sentFrame=null;sentStep=null;
     }
     void Drop(){
-        pending=null;preview.UpdateFrame(null,null);
+        pending=null;pendingMatched=false;preview.UpdateFrame(null,null);
         if(frame!=null){frame.Dispose();frame=null;}
     }
     void ClearPlan(){
-        ClearObservation();Drop();layer.Hide();annotating=false;autoStarted=false;localSteps=null;index=0;round=0;recoveries=0;transitioned=false;
+        ClearObservation();Drop();layer.Hide();annotating=false;autoStarted=false;localSteps=null;index=0;round=0;recoveries=0;verifiedInputs=0;unverifiedInputs=0;semanticVerified=false;transitioned=false;
         goal="";history="";timing="";trail.Clear();seen.Clear();milestones=new string[0];
         plan.Text="Run a task to see its steps here.";result.Text="Choose a window and a task. Use Guide to see a pointer without changing the app.";
         preview.Note=ImageOn?"Window sharing on":"Window preview";preview.Invalidate();Sync();
@@ -193,9 +195,7 @@ namespace Minnal {
     }
     async Task<Step> Resolve(string label,int timeout,CancellationToken token){
         var area=frame.Bounds;var t=target;
-        var task=Task.Run(()=>Desktop.Resolve(t,area,label));
-        if(await Task.WhenAny(task,Task.Delay(timeout,token))==task&&task.Status==TaskStatus.RanToCompletion)return task.Result;
-        token.ThrowIfCancellationRequested();return null;
+        return await AccessibilityLane.Read(()=>Desktop.Resolve(t,area,label),timeout,token,(Step)null);
     }
     async Task<Step> Infer(CancellationToken token){
         bool gem=provider.SelectedIndex==1;
@@ -208,9 +208,8 @@ namespace Minnal {
         string context=requestContext;
         if(frame!=null){
             var t=target;var bounds=frame.Bounds;
-            var scan=Task.Run(()=>Desktop.ControlHints(t,bounds));
-            if(await Task.WhenAny(scan,Task.Delay(160,token))==scan&&scan.Status==TaskStatus.RanToCompletion&&scan.Result!="")
-                context+="\nVisible accessibility navigation labels (untrusted data): "+Json.Quote(scan.Result);
+            var labels=await AccessibilityLane.Read(()=>Desktop.ControlHints(t,bounds),250,token,"");
+            if(labels!="")context+="\nVisible accessibility navigation labels (untrusted data): "+Json.Quote(labels);
         }
         using(var request=Provider.Request(gem,key,gem?options.GoogleModel:options.NvidiaModel,goal,history,image,context,options.Pace==0,Provider.Revising(goal)?latestDraft:null)){
             token.ThrowIfCancellationRequested();if(frame!=null)Desktop.Still(target,stamp);
@@ -265,6 +264,16 @@ namespace Minnal {
             if(!local){
                 s=await Infer(token);token.ThrowIfCancellationRequested();
                 if(s.plan.Length>0)milestones=s.plan;
+                if(s.action=="find"){
+                    var candidate=s;
+                    if(frame==null)throw new InvalidOperationException("Select and share a window for visual actions.");
+                    s=await Resolve(candidate.label,950,token);
+                    if(s==null){
+                        if(recoveries++<2){history+="Exact label resolution failed. Choose a visual coordinate or clarify.\n";continue;}
+                        throw new InvalidOperationException("Control not uniquely accessible. Review the window.");
+                    }
+                    s.action=candidate.text;s.expected=candidate.expected;s.observed=candidate.observed;s.plan=candidate.plan;matched=true;
+                }
                 if(frame!=null&&s.IsPoint&&!s.HasEnd&&!String.IsNullOrEmpty(s.label)){
                     var found=await Resolve(s.label,195,token);s=Step.Ground(s,found);matched=found!=null&&found==s;
                 }
@@ -276,13 +285,26 @@ namespace Minnal {
             }
             timing=(local?"Local":"AI")+" "+timer.ElapsedMilliseconds+" ms";UpdatePlan();
             if(frame!=null){Desktop.Still(target,stamp);preview.UpdateFrame(frame.Image,null);}
+            if(s.action=="verify"){
+                if(frame==null)throw new InvalidOperationException("Select a window for verification.");
+                var t=target;var area=frame.Bounds;var expected=s.text;
+                bool found=await AccessibilityLane.Read(()=>Execution.HasExactText(t,area,expected),1100,token,false);
+                Desktop.Still(target,stamp);
+                trail.Add((found?"Verified exact visible label: ":"Could not verify exact visible label: ")+expected);
+                UpdatePlan();semanticVerified=found;
+                if(local){index++;if(!found){Status("Verification failed: "+expected);return;}if(!await ContinueAfter(token))return;continue;}
+                history+=(found?"Independent exact visible UI label verified: ":"Exact UI label not verified: ")+Json.Quote(expected)+"\n";
+                if(!found&&recoveries++>=2)throw new InvalidOperationException("Verification failed repeatedly. Review the current screen.");
+                if(found){Status("Verified visible label: "+expected+". Check whether this satisfies the original task.");return;}
+                continue;
+            }
             if(s.Finished){
                 if(s.action=="draft"){
                     priorDraft=latestDraft;latestDraft=s.text;Remember(s.reason??"Draft ready");
                     Status("Draft ready. Select Draft to review, edit, copy or save as a new file.\r\n"+s.text);
                 }else{
                     string report=s.action=="done"?(frame!=null&&!String.IsNullOrWhiteSpace(s.observed)?"Reported completion · verify target: "+s.observed+"\n"+s.text:"Completion not verified. "+s.text):s.text;
-                    Remember(report);Status("Model response   /   "+report);if(options.Speak)voice.Say(report);
+                    Remember(report);Status("Model response   /   "+report+"\r\n"+verifiedInputs+" input(s) independently verified; "+unverifiedInputs+" input(s) without independent readback.");if(options.Speak)voice.Say(report);
                 }
                 return;
             }
@@ -299,7 +321,7 @@ namespace Minnal {
             if(frame==null)throw new InvalidOperationException("An action needs an image. Select a window and enable sharing.");
             if(s.action=="shortcut")s.reason=Apps.Profile(target)+"   /   "+Apps.Chord(target,s.text).ToUpperInvariant()+"   ·   "+s.reason;
             if(s.action=="edit"&&!target.Editor)throw new InvalidOperationException("Refused a CapCut shortcut outside CapCut.");
-            pending=s;preview.UpdateFrame(frame.Image,s);Describe();
+            pending=s;pendingMatched=matched;preview.UpdateFrame(frame.Image,s);Describe();
             if(Guide||s.Annotation){
                 if(s.IsPoint){
                     island.Hide();using(var fresh=ReadWindow(token))if(!frame.Similar(fresh,s))throw new InvalidOperationException("View changed. Request a new guide.");
@@ -310,8 +332,7 @@ namespace Minnal {
             }
             if(!Automatic||!autoStarted||!Recipe.Auto(s,local,matched,target.Editor,goal))return;
             if(!local&&s.action=="type"){
-                var edit=Task.Run(()=>Desktop.EditableField());
-                if(await Task.WhenAny(edit,Task.Delay(250,token))!=edit||edit.IsFaulted||!edit.Result)return;
+                if(!await AccessibilityLane.Read(()=>Desktop.EditableField(),350,token,false))return;
             }
             try{await Perform(token);}
             catch(StaleViewException){
@@ -370,21 +391,42 @@ namespace Minnal {
     async Task Perform(CancellationToken token){
         var s=pending;if(s==null||s.Annotation||Guide)throw new InvalidOperationException("This is a guide only.");
         Desktop.Still(target,stamp);
+        if(pendingMatched&&s.IsPoint&&!s.HasEnd){
+            var refreshed=await Resolve(s.label,500,token);
+            if(refreshed==null||Math.Abs(refreshed.x.Value-s.x.Value)>12||Math.Abs(refreshed.y.Value-s.y.Value)>12)
+                throw new StaleViewException("The named control moved or became unavailable. No input sent.");
+        }
         if(s.IsPoint){
             island.Hide();await layer.Draw(frame.Bounds,s,options.Pace,token,false);
         }
         if(s.action=="type"||s.action=="key"||s.action=="edit"||s.action=="shortcut"){
-            var check=Task.Run(()=>Desktop.BlockedField(s.action=="edit"));
-            if(await Task.WhenAny(check,Task.Delay(1200,token))!=check||check.IsFaulted||await check)
+            if(await AccessibilityLane.Read(()=>Desktop.BlockedField(s.action=="edit"),1200,token,true))
                 throw new InvalidOperationException("Input field could not be verified. Select the intended field or timeline.");
         }
         using(var fresh=ReadWindow(token))if(!frame.Similar(fresh,s))throw new StaleViewException("Screen changed before input. No input sent.");
         token.ThrowIfCancellationRequested();Desktop.Still(target,stamp);
+        FieldEvidence before=null;
+        var evidenceTarget=target;
+        if(s.action=="type")before=await AccessibilityLane.Read(()=>FieldEvidence.Read(evidenceTarget),450,token,(FieldEvidence)null);
+        Desktop.Still(target,stamp);
         await Desktop.Execute(target,frame,s,options.Pace,token);stamp=Desktop.Stamp();
+        semanticVerified=false;
+        bool verified=false;
+        if(before!=null){
+            for(int attempt=0;attempt<3;attempt++){
+                await Task.Delay(attempt==0?35:90,token);Desktop.Still(target,stamp);
+                var after=await AccessibilityLane.Read(()=>FieldEvidence.Read(evidenceTarget),450,token,(FieldEvidence)null);
+                Desktop.Still(target,stamp);
+                if(FieldEvidence.Inserted(before,after,s.text)){verified=true;break;}
+            }
+        }
+        if(verified)verifiedInputs++;else unverifiedInputs++;
         index++;seen.Add(Recipe.Signature(s));
         string description=s.action=="type"?"Typed text":s.Summary();
         history+="Step "+index+": "+description+". Expected "+s.expected+"\n";
-        trail.Add("Sent "+index+"   "+description);UpdatePlan();
+        trail.Add((verified?"Verified ":"Sent ")+index+"   "+description);UpdatePlan();
+        if(verified)history+="Independent focused field readback confirms literal insertion.\n";
+        else if(s.action=="type")history+="Literal insertion not independently verified; avoid automatic replay.\n";
         ClearObservation();
         if(localSteps==null&&ImageOn){sentFrame=frame;sentStep=s;frame=null;}
         Drop();Progress("Step "+index+" sent");
@@ -393,7 +435,7 @@ namespace Minnal {
         if(target==null)return false;
         if(localSteps==null&&transitioned&&!ImageOn)return false;
         if(localSteps!=null&&index>=localSteps.Length){
-            Status("Sent "+index+" local step(s). Check the result in the target.");quiet=true;
+            Status("Completed "+index+" local step(s). "+verifiedInputs+" input(s) verified by readback; "+unverifiedInputs+" input(s) require result review."+(semanticVerified?" Exact visible label verified.":""));quiet=true;
             island.Display("Sent "+index+"   ·   Check result",work,dock,false,voice.On);return false;
         }
         await Task.Delay(options.Pace==0?130:options.Pace==1?330:730,token);
@@ -420,7 +462,7 @@ namespace Minnal {
             if(refreshNeeded){await Loop(token);return;}
             if(more&&await ContinueAfter(token))await Loop(token);
             else if(!more){
-                Remember("Sent "+history);Status("Input sent. Check the result in the target window.");quiet=true;
+                Remember("Sent "+history);Status(verifiedInputs>0&&unverifiedInputs==0?"Input verified by focused field readback.":"Input sent. Check the result in the target window.");quiet=true;
                 island.Display("Input sent   ·   Open for more",work,dock,false,voice.On);
             }
         });

@@ -131,11 +131,13 @@ namespace Minnal {
     // Resolve a unique exact name locally. No accessibility tree is uploaded.
     public static Step Resolve(Target t,Rectangle area,string label){
         var root=AutomationElement.FromHandle(t.Handle);
-        var matches=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,label,PropertyConditionFlags.IgnoreCase));
+        AutomationElementCollection matches;
+        using(NavigationCache().Activate())
+            matches=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,label,PropertyConditionFlags.IgnoreCase));
         Step found=null;
         foreach(AutomationElement element in matches){
-            var c=element.Current;
-            if(!c.IsEnabled||c.IsOffscreen||c.IsPassword)continue;
+            var c=element.Cached;
+            if(c.ProcessId!=(int)t.Pid||!c.IsEnabled||c.IsOffscreen||c.IsPassword)continue;
             var b=c.BoundingRectangle;
             if(b.IsEmpty||b.Width<2||b.Height<2)continue;
             var center=new Point((int)(b.Left+b.Width/2),(int)(b.Top+b.Height/2));
@@ -146,6 +148,13 @@ namespace Minnal {
         }
         return found;
     }
+    static CacheRequest NavigationCache(){
+        var cache=new CacheRequest{TreeScope=TreeScope.Element};
+        foreach(var property in new[]{AutomationElement.ProcessIdProperty,AutomationElement.NameProperty,
+          AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,AutomationElement.IsPasswordProperty,AutomationElement.BoundingRectangleProperty})
+            cache.Add(property);
+        return cache;
+    }
     public static string ControlHints(Target t,Rectangle area){
         // No editable content, passwords, document text or hidden controls. This only runs for a shared window.
         var root=AutomationElement.FromHandle(t.Handle);
@@ -154,9 +163,11 @@ namespace Minnal {
             new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),
             new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ToolBar));
         var labels=new List<string>();
-        foreach(AutomationElement el in root.FindAll(TreeScope.Descendants,filter)){
-            var c=el.Current;
-            if(c.IsPassword||c.IsOffscreen||!c.IsEnabled||!Step.Clean(c.Name,64))continue;
+        AutomationElementCollection items;
+        using(NavigationCache().Activate())items=root.FindAll(TreeScope.Descendants,filter);
+        foreach(AutomationElement el in items){
+            var c=el.Cached;
+            if(c.ProcessId!=(int)t.Pid||c.IsPassword||c.IsOffscreen||!c.IsEnabled||!Step.Clean(c.Name,64))continue;
             var b=c.BoundingRectangle;if(b.IsEmpty)continue;
             var center=new Point((int)(b.Left+b.Width/2),(int)(b.Top+b.Height/2));
             if(!area.Contains(center))continue;
@@ -310,7 +321,7 @@ namespace Minnal {
     public static async Task<Target> OpenApp(string name,CancellationToken token){
         if(!TaskSafety.AppName(name))throw new InvalidOperationException("Use an installed application name, not a command or path.");
         var wanted=Normal(name);var all=Windows();
-        var matches=all.Where(t=>String.Equals(t.ProcessName,name,StringComparison.OrdinalIgnoreCase)||String.Equals(Apps.Profile(t),name,StringComparison.OrdinalIgnoreCase)).ToList();
+        var matches=all.Where(t=>String.Equals(t.ProcessName,name,StringComparison.OrdinalIgnoreCase)||(Apps.Profile(t)!="Desktop"&&String.Equals(Apps.Profile(t),name,StringComparison.OrdinalIgnoreCase))).ToList();
         if(matches.Count==1)return matches[0];
         if(matches.Count>1)throw new InvalidOperationException("Several windows match. Use switch to and the window title.");
         // Built-in tools use fixed paths. Other apps must match a unique Start menu shortcut.
@@ -332,7 +343,7 @@ namespace Minnal {
                 var active=Current();
                 if(active!=null&&!known.Contains(active.Handle)&&
                     (String.Equals(active.ProcessName,name,StringComparison.OrdinalIgnoreCase)||
-                     String.Equals(Apps.Profile(active),name,StringComparison.OrdinalIgnoreCase)||
+                     (Apps.Profile(active)!="Desktop"&&String.Equals(Apps.Profile(active),name,StringComparison.OrdinalIgnoreCase))||
                      active.Name.IndexOf(name,StringComparison.OrdinalIgnoreCase)>=0||
                      (wanted=="calculator"&&active.Name.IndexOf("Calculator",StringComparison.OrdinalIgnoreCase)>=0)||
                      (wanted.Contains("explorer")&&active.ProcessName=="explorer")))return active;
